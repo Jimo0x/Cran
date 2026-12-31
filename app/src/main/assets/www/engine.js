@@ -1,0 +1,310 @@
+'use strict';
+/* Moteur : programme, surcharge progressive, nutrition, posture. Aucune dépendance à l'interface. */
+
+const GOALS = {
+  muscle:   {hyp:.8, str:.2},
+  fat:      {hiit:.5, hyp:.5},
+  endurance:{aero:.7, hiit:.3},
+  strength: {str:.8, hyp:.2},
+  power:    {pow:.7, str:.3},
+  rehab:    {reh:.8, hyp:.2}
+};
+// séries, répétitions min/max, RPE visé, repos (s)
+const SCHEME = { str:[4,4,6,8,150], hyp:[3,8,12,8,75], pow:[4,3,5,7,120], reh:[2,12,15,6,45] };
+
+const Engine = {
+  /* Répartit les jours entre les types de séance, selon le poids de chaque objectif. */
+  week(p) {
+    const score = {};
+    let tot = 0;
+    for (const g in p.goals) tot += p.goals[g];
+    for (const g in p.goals) for (const k in GOALS[g]) {
+      let kind = k;
+      if (p.caution) kind = { hiit:'aero', pow:'reh', str:'hyp' }[k] || k;
+      score[kind] = (score[kind] || 0) + p.goals[g] / tot * GOALS[g][k];
+    }
+    const n = p.days, left = { ...score }, out = [];
+    const cap = { hiit: Math.min(3, Math.ceil(n / 2)) }, used = {};
+    for (let i = 0; i < n; i++) {
+      const k = Object.keys(left).filter(k => !(cap[k] && (used[k] || 0) >= cap[k])).sort((a, b) => left[b] - left[a])[0] || 'hyp';
+      out.push(k); used[k] = (used[k] || 0) + 1; left[k] = (left[k] || 0) - 1 / n;
+    }
+    // Évite deux séances identiques d'affilée quand c'est possible
+    const pool = [...out].sort((a, b) => used[b] - used[a] || a.localeCompare(b)), res = [];
+    const cnt = { ...used };
+    while (res.length < pool.length) {
+      const last = res[res.length - 1];
+      const ks = Object.keys(cnt).filter(k => cnt[k] > 0).sort((a, b) => cnt[b] - cnt[a]);
+      const k = ks.find(k => k !== last) || ks[0];
+      res.push(k); cnt[k]--;
+    }
+    return res;
+  },
+
+  equipOk(p, e) { return e.eq === 'body' || (p.equip || []).includes(e.eq); },
+
+  usable(p, st, e) { return !!e && Engine.equipOk(p, e) && !(p.caution && (e.impact || e.eq === 'bb')) && !(st.banned || {})[e.id]; },
+  /* Exercices du même mouvement que l'on peut mettre à la place */
+  options(p, st, id) { return Object.values(EX).filter(e => e.pat === EX[id].pat && e.id !== id && Engine.usable(p, st, e) && e.lvl <= p.level + 1); },
+  pick(p, st, pat, kind, seed) {
+    const nexts = new Set(Object.values(EX).map(e => e.next).filter(Boolean));
+    const ok = e => Engine.equipOk(p, e) && !(p.caution && (e.impact || e.eq === 'bb')) && !(st.banned || {})[e.id];
+    let c = Object.values(EX).filter(e => e.pat === pat && ok(e) && e.lvl <= p.level && !nexts.has(e.id));
+    // La variante de départ suit le niveau, puis les paliers débloqués
+    c = c.map(e => {
+      let cur = e;
+      while (cur.next && ok(EX[cur.next]) && ((st.unlocked || {})[cur.id] || EX[cur.next].lvl < p.level)) cur = EX[cur.next];
+      return cur;
+    });
+    if (!c.length) c = Object.values(EX).filter(e => e.pat === pat && ok(e) && e.lvl <= p.level);
+    if (!c.length) return null;
+    const rank = { bb:0, db:1, bar:1, band:2, body:3 };
+    c.sort((a, b) => rank[a.eq] - rank[b.eq]);
+    const best = c.filter(e => kind === 'reh' ? true : rank[e.eq] <= rank[c[0].eq] + 1);
+    return best[seed % best.length];
+  },
+
+  /* Programme complet d'une séance. idx = position dans la semaine. */
+  session(p, st, idx) {
+    const wk = Engine.week(p), kind = wk[idx % wk.length];
+    const week = Math.floor((st.count || 0) / p.days) + 1, deload = week % 5 === 0;
+    const same = wk.slice(0, idx).filter(k => !['hiit','aero'].includes(k)).length;
+    const s = { kind, idx, week, deload, blocks: [], segs: [] };
+    if (kind === 'hiit' || kind === 'aero') { s.segs = Engine.intervals(p, st, kind, deload); }
+    else {
+      const base = SCHEME[kind];
+      const A = ['squat','pushh','pullh','core','hinge'], B = ['hinge','pushv','pullv','core','squat'];
+      let pats = [...(same % 2 ? B : A)];
+      if (kind === 'pow') pats = ['power', ...pats];
+      ['pushh','pullh','pushv','pullv','hinge','squat'].forEach(x => pats.includes(x) || pats.push(x));
+      const fixes = (st.fixes || []).slice(0, kind === 'reh' ? 3 : 1);
+      const seen = new Set();
+      const add = (e, sch) => {
+        const orig = e && e.id;
+        if (e && st.swap && st.swap[e.id] && Engine.usable(p, st, EX[st.swap[e.id]])) e = EX[st.swap[e.id]];
+        if (!e || seen.has(e.id)) return; seen.add(e.id);
+        let [sets, lo, hi, rpe, rest] = sch;
+        if (!e.inc && kind === 'str') { lo = 6; hi = 12; rest = 120; }   // sans charge : plus de répétitions
+        if (e.unit === 's') { lo = 20; hi = 60; rest = 45; sets = Math.min(sets, 3); }
+        if (p.caution) rpe = Math.min(rpe, 6);
+        if (deload) { sets = Math.max(2, Math.round(sets * .6)); rpe = Math.min(rpe, 6); }
+        const t = Engine.target(st, e, { lo, hi, rpe, rest });
+        s.blocks.push({ ex: e.id, orig, sets, lo, hi, rpe, rest, reps: t.reps, load: deload && t.load ? Engine.round(t.load * .9, e.inc) : t.load, why: deload ? 'deload' : t.why, up: t.up || 0 });
+      };
+      fixes.forEach(f => add(Object.values(EX).find(e => e.pat === f && !(st.banned || {})[e.id]), SCHEME.reh));
+      const nf = s.blocks.length;
+      for (const pat of pats) {   // remplit la durée choisie sans la dépasser
+        const k = s.blocks.length;
+        add(Engine.pick(p, st, pat, kind, same >> 1), pat === 'power' ? SCHEME.pow : kind === 'pow' ? SCHEME.str : base);
+        if (s.blocks.length > nf + 3 && Engine.duration(s) > p.minutes) { s.blocks.length = k; break; }
+        if (s.blocks.length - nf >= 7) break;
+      }
+      if (!deload) for (let n = 0; n < 2; n++) for (const b of s.blocks.slice(nf)) { if (b.sets >= 5) continue; b.sets++; if (Engine.duration(s) > p.minutes) b.sets--; }
+      while (Engine.duration(s) > p.minutes + 3 && s.blocks.some(b => b.sets > 2)) s.blocks.reduce((a, b) => b.sets > a.sets ? b : a).sets--;
+      s.blocks.push(...s.blocks.splice(0, nf));   // les correctifs passent en fin de séance
+    }
+    s.minutes = Engine.duration(s);
+    return s;
+  },
+
+  intervals(p, st, kind, deload) {
+    const lv = p.level, c = p.caution, segs = [];
+    if (kind === 'aero') {
+      const n = Math.max(2, (p.minutes <= 30 ? 3 : p.minutes <= 45 ? 4 : 5) - (deload ? 1 : 0));
+      for (let i = 0; i < n; i++) {
+        segs.push({ ph:'work', sec: c ? 180 : 240, label:'run', rpe: c ? 5 : 7 });
+        if (i < n - 1) segs.push({ ph:'rest', sec: 120, label:'easy' });
+      }
+      return segs;
+    }
+    const step = Math.min(3, (st.hiitLevel || 0)), work = [25, 30, 40][lv - 1] + step * 5, rest = [35, 30, 20][lv - 1];
+    const moves = HIIT.map((h, i) => i).filter(i => !(st.lowImpact && HIIT[i][1]) && !(lv === 1 && i === 3)).slice(0, 5);
+    const rounds = Math.max(2, (p.minutes <= 30 ? 3 : p.minutes <= 45 ? 4 : 5) - (deload ? 1 : 0));
+    for (let r = 0; r < rounds; r++) moves.forEach((m, i) => {
+      segs.push({ ph:'work', sec: work, move: m, rpe: 9 });
+      if (!(r === rounds - 1 && i === moves.length - 1)) segs.push({ ph:'rest', sec: i === moves.length - 1 ? 90 : rest, label:'breathe' });
+    });
+    return segs;
+  },
+
+  duration(s) {
+    let t = 4 * 40;
+    s.segs.forEach(x => t += x.sec);
+    s.blocks.forEach(b => t += 45 + b.sets * ((EX[b.ex].unit === 's' ? b.reps : b.reps * 4) + b.rest));
+    return Math.round(t / 60);
+  },
+
+  round(v, inc) { return Math.max(inc, Math.round(v / inc) * inc); },
+
+  /* Surcharge progressive : décide de la prochaine cible d'après les dernières séries. */
+  target(st, e, sch) {
+    const all = (st.log || {})[e.id] || [], hist = all.filter(x => x.lo === sch.lo && x.hi === sch.hi);
+    const step = e.unit === 's' ? 5 : 1;
+    if (!hist.length && all.length && e.unit !== 's') {
+      // autre plage de répétitions : la charge est convertie par la formule d'Epley, arrondie vers le bas
+      const x = all[all.length - 1], s = x.sets.reduce((a, b) => (b.load || 0) * (1 + b.reps / 30) > (a.load || 0) * (1 + a.reps / 30) ? b : a);
+      if (!s.load || !e.inc) return { reps: Math.min(sch.hi, Math.max(sch.lo, Math.min(...x.sets.map(y => y.reps)))), load: null, why: 'range' };
+      const max = s.load * (1 + (s.reps + 10 - s.rpe) / 30);
+      return { reps: sch.lo, load: Math.max(e.eq === 'bb' ? (e.inc % 1 === 0 || e.inc === 2.5 ? 20 : 45 * .45359237) : e.inc, Math.floor(max / (1 + (sch.lo + 10 - sch.rpe) / 30) / e.inc + .01) * e.inc), why: 'range' };
+    }
+    if (!hist.length) return { reps: e.unit === 's' ? sch.lo + 10 : sch.lo, load: null, why: 'first' };
+    const h = hist[hist.length - 1];
+    const load = Math.max(...h.sets.map(s => s.load || 0)) || null;
+    const min = Math.min(...h.sets.map(s => s.reps)), rpe = h.sets.reduce((a, s) => a + s.rpe, 0) / h.sets.length;
+    const clamp = v => Math.min(sch.hi, Math.max(sch.lo, v));
+    const failed = x => Math.min(...x.sets.map(s => s.reps)) < x.lo || x.sets.reduce((a, s) => a + s.rpe, 0) / x.sets.length >= 9.5;
+    if (failed(h)) {
+      const prev = hist[hist.length - 2];
+      if (prev && failed(prev) && load && e.inc) return { reps: clamp(h.reps), load: Engine.round(load * .925, e.inc), why: 'back', up: -1 };
+      return { reps: clamp(Math.min(h.reps, Math.max(min, sch.lo))), load, why: 'hold' };
+    }
+    if (h.deload) return { reps: clamp(h.reps), load: h.full || load, why: 'resume' };
+    if (h.rest > sch.rest * 1.5) return { reps: clamp(h.reps), load, why: 'rest' };
+    if (min >= h.hi && rpe <= sch.rpe + .5) {
+      if (e.inc && load) return { reps: sch.lo, load: load + e.inc * (rpe <= sch.rpe - 2 ? 2 : 1), why: 'load', up: 1 };
+      return { reps: sch.hi, load, why: 'top', up: 1 };
+    }
+    if (min >= h.reps && rpe <= sch.rpe + .5) {
+      const jump = rpe <= sch.rpe - 2 ? 2 : 1;
+      return { reps: clamp(h.reps + step * jump), load, why: 'reps', up: 1 };
+    }
+    return { reps: clamp(h.reps), load, why: 'hold' };
+  },
+
+  /* Enregistre une séance terminée ; débloque la variante suivante quand le haut de la plage est tenu. */
+  commit(p, st, live) {
+    st.log = st.log || {}; st.unlocked = st.unlocked || {};
+    live.blocks.forEach(b => {
+      if (!b.done || !b.done.length) return;
+      const e = EX[b.ex], a = st.log[b.ex] = st.log[b.ex] || [];
+      const prev = a[a.length - 1];
+      const full = live.deload && prev ? Math.max(...prev.sets.map(s => s.load || 0)) || null : null;
+      a.push({ t: Date.now(), sets: b.done, lo: b.lo, hi: b.hi, reps: b.reps, rest: b.restUsed && b.restUsed.length ? b.restUsed.reduce((x, y) => x + y, 0) / b.restUsed.length : b.rest, deload: !!live.deload, full });
+      if (a.length > 60) a.shift();
+      const rpe = b.done.reduce((x, s) => x + s.rpe, 0) / b.done.length;
+      if (e.next && b.done.length >= b.sets && b.done.every(s => s.reps >= b.hi) && rpe <= b.rpe + .5) st.unlocked[e.id] = true;
+    });
+    if (live.kind === 'hiit' && live.completed && !live.deload) st.hiitLevel = Math.min(3, (st.hiitLevel || 0) + .5);
+    st.count = (st.count || 0) + 1;
+    st.hist = st.hist || [];
+    st.hist.push({ t: Date.now(), kind: live.kind, min: Math.max(1, Math.round((Date.now() - live.t0) / 60000)), sets: live.blocks.reduce((a, b) => a + (b.done || []).length, 0), vol: live.blocks.reduce((a, b) => a + (b.done || []).reduce((x, s) => x + (s.load || 0) * s.reps, 0), 0) });
+  },
+
+  /* Besoins énergétiques : Mifflin-St Jeor, puis ajustement prudent selon les objectifs. */
+  needs(p) {
+    const m = p.body || {}, missing = ['weight','height','age','sex'].filter(k => !m[k]);
+    const sex = m.sex, w = m.weight || (sex === 'f' ? 62 : sex === 'm' ? 72 : 67), h = m.height || (sex === 'f' ? 163 : sex === 'm' ? 175 : 169), a = m.age || 25;
+    const bmr = 10 * w + 6.25 * h - 5 * a + (sex === 'm' ? 5 : sex === 'f' ? -161 : -78);
+    const tdee = bmr * [0, 1.375, 1.375, 1.45, 1.55, 1.6, 1.7][p.days];
+    let tot = 0; for (const g in p.goals) tot += p.goals[g];
+    const share = g => (p.goals[g] || 0) / (tot || 1), bmi = w / (h / 100) ** 2;
+    let adj = share('muscle') * .10 + share('strength') * .05 - share('fat') * .18;
+    const protect = (m.age && m.age < 18) || p.noDeficit || (m.weight && m.height && bmi < 18.5);
+    if (protect) adj = Math.max(0, adj);
+    const kcal = Math.round(Math.max(tdee * (1 + adj), bmr * 1.1) / 50) * 50;
+    const prot = Math.round(Math.min(w, 24.9 * (h / 100) ** 2 + 10) * (share('muscle') + share('strength') + share('fat') > .4 ? 1.8 : 1.5) / 5) * 5;
+    const fat = Math.round(kcal * .28 / 9 / 5) * 5, carb = Math.round((kcal - prot * 4 - fat * 9) / 4 / 5) * 5;
+    // Masse grasse relative (Woolcott et Bergman, 2018) : demande taille et tour de taille
+    const rfm = m.waist && m.height && sex && !(m.age < 18) ? Math.round((sex === 'm' ? 64 : 76) - 20 * m.height / m.waist) : null;
+    return { bmr: Math.round(bmr), tdee: Math.round(tdee / 10) * 10, kcal, prot, fat, carb, missing, protect: !!protect, rfm: rfm > 3 && rfm < 60 ? rfm : null };
+  },
+
+  foodOk(p, id) {
+    const tags = FOOD[id][5].split(' ');
+    return !(p.diet || []).some(d => DIET[d][1].some(x => tags.includes(x)));
+  },
+  macros(items) {
+    const r = { kcal: 0, p: 0, c: 0, f: 0 };
+    for (const id in items) { const F = FOOD[id], q = items[id] / 100; r.kcal += F[1] * q; r.p += F[2] * q; r.c += F[3] * q; r.f += F[4] * q; }
+    return r;
+  },
+
+  /* Plan de 7 jours : filtre les restrictions, favorise les aliments déjà scannés, ajuste les portions. */
+  mealPlan(p, st, seed) {
+    const N = Engine.needs(p), slots = [['b', .25], ['m', .35], ['s', .10], ['m', .30]], freq = {};
+    (st.meals || []).forEach(m => (m.items || []).forEach(i => { if (i.id) freq[i.id] = (freq[i.id] || 0) + 1; }));
+    const ok = DISH.map((d, i) => i).filter(i => Object.keys(DISH[i][2]).every(f => Engine.foodOk(p, f)));
+    const used = {}, plan = [];
+    let r = seed || 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    for (let d = 0; d < 7; d++) {
+      const day = [], today = new Set();
+      slots.forEach(([k, q]) => {
+        const c = ok.filter(i => DISH[i][0] === k && !today.has(i)).map(i => [i, (used[i] || 0) * 3 - Math.min(2, Object.keys(DISH[i][2]).reduce((a, f) => a + (freq[f] || 0), 0) * .4) + rnd()]).sort((a, b) => a[1] - b[1]);
+        if (!c.length) return;
+        const i = c[0][0]; used[i] = (used[i] || 0) + 1; today.add(i);
+        day.push({ slot: k, dish: i, items: Engine.portion(DISH[i][2], N.kcal * q, N.prot * q) });
+      });
+      plan.push(day);
+    }
+    return plan;
+  },
+  portion(base, kcal, prot) {
+    let best = null, bs = 1e9;
+    for (let a = .6; a <= 1.8; a += .1) for (let b = .4; b <= 2.4; b += .1) {
+      const it = {};
+      for (const id in base) { const role = FOOD[id][6]; it[id] = base[id] * (role === 'p' ? a : role === 'c' ? b : 1); }
+      const m = Engine.macros(it), s = Math.abs(m.kcal - kcal) / kcal + .5 * Math.abs(m.p - prot) / prot + .03 * Math.abs(a - b);
+      if (s < bs) { bs = s; best = it; }
+    }
+    for (const id in best) best[id] = Math.max(5, Math.round(best[id] / (best[id] < 30 ? 5 : 10)) * (best[id] < 30 ? 5 : 10));
+    return best;
+  },
+  shopping(plan) {
+    const t = {};
+    plan.forEach(d => d.forEach(m => { for (const id in m.items) t[id] = (t[id] || 0) + m.items[id] * FOOD[id][7]; }));
+    return Object.keys(t).map(id => ({ id, g: Math.ceil(t[id] / 50) * 50, role: FOOD[id][6] })).sort((a, b) => 'pcvf'.indexOf(a.role) - 'pcvf'.indexOf(b.role) || b.g - a.g);
+  }
+};
+
+/* Posture : 33 points MediaPipe, en pixels. 11/12 épaules, 23/24 hanches, 25/26 genoux, 27/28 chevilles, 7/8 oreilles. */
+const Posture = {
+  check(view, lm) {
+    if (!lm) return 'nobody';
+    const need = view === 'front' ? [7, 8, 11, 12, 23, 24, 25, 26, 27, 28] : null, v = i => lm[i].v > .5 && lm[i].y > 0 && lm[i].y < lm.H && lm[i].x > 0 && lm[i].x < lm.W;
+    if (need ? !need.every(v) : !Posture.side(lm).every(v)) return 'fullbody';
+    const mid = (a, b) => ({ x: (lm[a].x + lm[b].x) / 2, y: (lm[a].y + lm[b].y) / 2 });
+    const torso = Math.hypot(mid(11, 12).x - mid(23, 24).x, mid(11, 12).y - mid(23, 24).y), sw = Math.abs(lm[11].x - lm[12].x);
+    const top = Math.min(lm[7].y, lm[8].y), bot = Math.max(lm[27].y, lm[28].y);
+    if (bot - top < lm.H * .4) return 'closer';
+    if (torso < (bot - top) * .2) return 'stand';
+    // debout pour de vrai : buste vertical, pieds au même niveau et rapprochés, jambes tendues
+    const ms = mid(11, 12), mh = mid(23, 24), ang = (a, b, c) => { const u = [lm[a].x - lm[b].x, lm[a].y - lm[b].y], w = [lm[c].x - lm[b].x, lm[c].y - lm[b].y]; return Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1]) / (Math.hypot(...u) * Math.hypot(...w) || 1)))) * 180 / Math.PI; };
+    const legs = view === 'front' ? [[23, 25, 27], [24, 26, 28]] : [Posture.side(lm).slice(2)];
+    if (mh.y <= ms.y || Math.abs(ms.x - mh.x) > (mh.y - ms.y) * .4 || legs.some(l => ang(...l) < 145)) return 'stand';
+    if (view === 'front' && (Math.abs(lm[27].y - lm[28].y) > (bot - top) * .07 || Math.abs(lm[27].x - lm[28].x) > torso * 1.1)) return 'stand';
+    if (view === 'front' && sw < torso * .45) return 'face';
+    if (view === 'side' && sw > torso * .4) return 'turn';
+    return null;
+  },
+  side(lm) { return lm[7].v + lm[11].v + lm[23].v + lm[27].v >= lm[8].v + lm[12].v + lm[24].v + lm[28].v ? [7, 11, 23, 25, 27] : [8, 12, 24, 26, 28]; },
+  average(frames) {
+    const o = frames[0].map((_, i) => { const m = k => { const a = frames.map(f => f[i][k]).sort((x, y) => x - y); return a[a.length >> 1]; }; return { x: m('x'), y: m('y'), v: m('v') }; });
+    o.W = frames[0].W; o.H = frames[0].H; return o;
+  },
+  analyse(F, P) {
+    const deg = r => r * 180 / Math.PI, r1 = v => Math.round(v * 10) / 10, out = [], fixes = new Set();
+    // positif = le côté gauche de la personne est plus haut
+    const tilt = (l, r) => deg(Math.atan2(F[r].y - F[l].y, Math.abs(F[l].x - F[r].x)));
+    let sh = tilt(11, 12), hp = tilt(23, 24), hd = tilt(7, 8), cam = 0;
+    const s3 = [sh, hp, hd].sort((a, b) => a - b);
+    if (Math.abs(s3[1]) > 2 && s3[2] - s3[0] < 3) { cam = s3[1]; sh -= cam; hp -= cam; hd -= cam; }
+    const add = (id, val, warn, fix, extra) => { const flag = Math.abs(val) >= warn; if (flag && fix) fixes.add(fix); out.push({ id, val: r1(Math.abs(val)), side: val > 0 ? 'l' : 'r', flag, ...extra }); };
+    add('shoulders', sh, 3, 'fix_shoulder'); add('hips', hp, 3, 'fix_hip'); add('head', hd, 5, 'fix_neck');
+    const ang = (L, a, b, c) => { const u = [L[a].x - L[b].x, L[a].y - L[b].y], w = [L[c].x - L[b].x, L[c].y - L[b].y]; return deg(Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1]) / (Math.hypot(...u) * Math.hypot(...w)))))); };
+    // genou vers l'intérieur : genou plus proche de l'axe du corps que la ligne hanche-cheville
+    const cx = (F[23].x + F[24].x) / 2;
+    const inn = (h, k, a) => { const t = (F[k].y - F[h].y) / (F[a].y - F[h].y || 1), lx = F[h].x + (F[a].x - F[h].x) * t; return (180 - ang(F, h, k, a)) * (Math.abs(F[k].x - cx) < Math.abs(lx - cx) ? 1 : -1); };
+    const kL = inn(23, 25, 27), kR = inn(24, 26, 28), k = Math.abs(kL) > Math.abs(kR) ? kL : kR;
+    add('knees', k, 8, 'fix_hip', { inward: k > 0 });
+    const [e, s, h, kn, an] = Posture.side(P), dir = Math.sign((P[0].x - P[e].x)) || 1;
+    const lean = (a, b) => deg(Math.atan2((P[a].x - P[b].x) * dir, P[b].y - P[a].y));   // positif = vers l'avant
+    add('neck', lean(e, s), 22, 'fix_neck', { fwd: lean(e, s) > 0 });
+    add('trunk', lean(s, h), 7, 'fix_trunk', { fwd: lean(s, h) > 0 });
+    // Deuxième vérification : les proportions doivent concorder entre les deux vues
+    const ratio = (L, a, b, c) => Math.hypot(L[a].x - L[b].x, L[a].y - L[b].y) / Math.hypot(L[b].x - L[c].x, L[b].y - L[c].y);
+    const rf = (ratio(F, 11, 23, 27) + ratio(F, 12, 24, 28)) / 2, rp = ratio(P, s, h, an), agree = Math.round(100 * Math.min(rf, rp) / Math.max(rf, rp));
+    const pts = L => [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].reduce((o, i) => (o[i] = [r1(L[i].x), r1(L[i].y)], o), {});
+    return { t: Date.now(), out, fixes: [...fixes], cam: r1(Math.abs(cam)), agree, F: pts(F), P: pts(P), chain: [e, s, h, kn, an] };
+  }
+};
+if (typeof module !== 'undefined') module.exports = { Engine, Posture, SCHEME, GOALS };
