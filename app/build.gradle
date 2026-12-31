@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'com.oralix.cran'
+    compileSdk 35
+    defaultConfig { applicationId 'com.oralix.cran'; minSdk 26; targetSdk 34; versionCode 2; versionName '2.0' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    // Signature : keystore.properties reste sur ta machine (voir README)
+    def ks = rootProject.file('keystore.properties')
+    if (ks.exists()) {
+        def k = new Properties(); ks.withInputStream { k.load(it) }
+        signingConfigs { local { storeFile rootProject.file(k.storeFile); storePassword k.storePassword; keyAlias k.keyAlias; keyPassword k.keyPassword } }
+        buildTypes { debug { signingConfig signingConfigs.local }; release { signingConfig signingConfigs.local } }
+    }
+}
