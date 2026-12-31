@@ -1,0 +1,44 @@
+# Cran : architecture, parcours et sécurité
+
+## Ouvrir le projet
+Ouvre ce dossier dans Android Studio, puis Run. Les fichiers Gradle n'ont pas été testés : l'APK livré a été construit sans Gradle. La clé de signature n'est pas dans ce dépôt : voir README.md.
+
+## Architecture
+| Couche | Où | Rôle |
+|---|---|---|
+| Coque Android | `app/src/main/java` | WebView, permission caméra, choix et sauvegarde de fichiers, écran allumé |
+| Interface | `assets/www/app.js`, `app.css` | Écrans, navigation, séance en direct, trois langues |
+| Moteur | `assets/www/engine.js` | Programme, surcharge progressive, calories, plans de repas, mesures de posture |
+| Données | `assets/www/data.js` | Exercices, aliments, recettes, restrictions |
+| Vision, posture | `assets/www/pose` | MediaPipe Pose, exécuté sur le téléphone, hors ligne |
+| Vision, repas | `assets/www/food`, `foodmap.js` | Modèle Google AIY food_V1 (2023 plats), hors ligne ; `foodmap.js` relie ses étiquettes à nos aliments |
+| Vision, grammes (option) | API Claude | Appel direct depuis le téléphone, seulement si l'utilisateur met sa clé |
+| Personnage animé | `assets/www/figs.js` | Poses clés par exercice ; coudes et genoux calculés |
+| Illustrations | `assets/www/art` | Formes exportées de Graphite, animées en CSS |
+
+Il n'y a pas de serveur. Pour distribuer l'app à d'autres personnes, il en faudrait un petit : comptes, synchronisation chiffrée, et relais vers l'API pour que personne n'ait à saisir de clé.
+
+## Règles du moteur
+- **Semaine** : chaque objectif distribue son poids entre six types de séance ; les jours vont aux types les mieux notés. Le HIIT ne dépasse jamais la moitié de la semaine, ni 3 séances.
+- **Surcharge** : toutes les séries au maximum de la plage et RPE dans la cible : charge + un palier. Séries réussies : + 1 répétition. Repos dépassé de 50 % : même cible. Deux échecs de suite : charge - 7,5 %. Une semaine légère toutes les cinq semaines.
+- **Calories** : Mifflin-St Jeor, puis facteur d'activité et objectifs. Jamais sous 1,1 fois le métabolisme de base. Aucun déficit avant 18 ans, si l'IMC est sous 18,5, pendant une grossesse, ou en cas de rapport difficile à la nourriture.
+- **Masse grasse** : formule RFM (taille et tour de taille). Elle n'est pas estimée à partir des photos, car une image de téléphone ne le permet pas de façon fiable.
+- **Changement de plage** : la charge est convertie par la formule d'Epley, arrondie vers le bas.
+- **Posture** : médiane de 12 images par vue. Seuils : épaules et bassin 3°, tête 5°, genoux 8°, tête en avant 22°, buste 7°. Ce sont des choix pratiques, pas des seuils cliniques.
+
+## Parcours critiques
+- **Accueil** : langue, santé, posture, mesures, objectifs, matériel. Posture et mesures peuvent être passées.
+- **Analyse** : consigne en gros caractères lisible à 3 m, prise automatique après 1,5 s d'immobilité, signal sonore, deuxième vue, puis contrôle de concordance des proportions entre les deux vues.
+- **Séance** : l'écran entier change de couleur selon la phase (rouge effort, vert repos, jaune échauffement). Une séance interrompue reprend où elle en était. « J'ai mal » retire l'exercice du programme.
+
+## Données de santé
+- Stockées dans l'espace privé de l'app, protégé par le chiffrement du téléphone ; exclues des sauvegardes automatiques Android.
+- Photos de posture : traitées en mémoire, jamais écrites ni envoyées.
+- Photo de plat : envoyée à l'API seulement après activation par l'utilisateur.
+- La politique de sécurité de la page n'autorise qu'une adresse externe, `api.anthropic.com`.
+- La clé API n'est pas incluse dans la copie de sauvegarde. Elle est lisible par quelqu'un qui aurait un accès root au téléphone.
+- L'utilisateur peut enregistrer une copie et tout effacer.
+- Avant une publication, il faudra encore : politique de confidentialité, déclaration des données de santé sur le Play Store, et étude de la loi applicable (au Bénin, le Code du numérique et l'APDP).
+
+## Composants tiers
+MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 (Apache 2.0) ; polices Big Shoulders et Instrument Sans (SIL OFL 1.1).
