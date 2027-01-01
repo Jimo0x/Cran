@@ -31,6 +31,51 @@ public class Bridge {
         activity.speak(text, lang);
     }
 
+    /** Séance en cours : fin du compte à rebours (0 = aucun), textes de la notification et de l'alerte. */
+    @JavascriptInterface
+    public void session(double end, String title, String text, String alert) {
+        Intent i = new Intent(activity, SessionService.class);
+        i.putExtra(SessionService.END, (long) end);
+        i.putExtra(SessionService.TITLE, title);
+        i.putExtra(SessionService.TEXT, text);
+        i.putExtra(SessionService.ALERT, alert);
+        try {
+            activity.startForegroundService(i);
+        } catch (RuntimeException e) {
+            // Android refuse le démarrage en arrière-plan : la séance continue sans notification
+        }
+    }
+
+    @JavascriptInterface
+    public void endSession() {
+        activity.stopService(new Intent(activity, SessionService.class));
+    }
+
+    @JavascriptInterface
+    public void askNotifications() {
+        activity.runOnUiThread(new AskNotifications(activity));
+    }
+
+    /** jours : bit 0 = lundi ; minutes depuis minuit ; dernier entraînement en millisecondes. */
+    @JavascriptInterface
+    public void remind(int days, int minutes, double last, String title, String text) {
+        ReminderReceiver.prefs(activity).edit().putInt("days", days).putInt("minutes", minutes).putLong("last", (long) last).putString("title", title).putString("text", text).apply();
+        ReminderReceiver.plan(activity);
+    }
+
+    private static class AskNotifications implements Runnable {
+        private final MainActivity activity;
+
+        AskNotifications(MainActivity activity) {
+            this.activity = activity;
+        }
+
+        @Override
+        public void run() {
+            activity.askNotifications();
+        }
+    }
+
     @JavascriptInterface
     public void share(String title, String text) {
         Intent send = new Intent(Intent.ACTION_SEND);

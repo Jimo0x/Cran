@@ -23,7 +23,8 @@ import java.util.Locale;
 /** Écran unique : une WebView qui charge l'application embarquée dans les assets. */
 public class MainActivity extends Activity implements TextToSpeech.OnInitListener {
     static final String HOST = "appassets.androidplatform.net";
-    private static final int REQ_CAMERA = 1, REQ_FILE = 2, REQ_SAVE = 3;
+    private static final int REQ_CAMERA = 1, REQ_FILE = 2, REQ_SAVE = 3, REQ_NOTIFY = 4;
+    static volatile boolean visible;
 
     WebView web;
     private PermissionRequest pendingCamera;
@@ -48,6 +49,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         web.setWebChromeClient(new Chrome(this));
         web.addJavascriptInterface(new Bridge(this), "Native");
         setContentView(web);
+        ReminderReceiver.plan(this);
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
@@ -64,6 +66,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
         voice.setLanguage(new Locale(lang));
         voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cran");
+    }
+
+    /** Android 13 et plus : les notifications demandent un accord. */
+    void askNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+        }
     }
 
     /** La page demande la caméra : accordée seulement à l'app elle-même, et à la vidéo seule. */
@@ -176,17 +185,20 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     @Override
     protected void onPause() {
         super.onPause();
-        web.onPause();
+        visible = false;
+        if (!SessionService.running) web.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        visible = true;
         web.onResume();
     }
 
     @Override
     protected void onDestroy() {
+        stopService(new Intent(this, SessionService.class));
         voice.shutdown();
         web.destroy();
         super.onDestroy();
