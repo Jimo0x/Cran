@@ -3,7 +3,7 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
     namespace 'com.oralix.cran'
     compileSdk 35
-    defaultConfig { applicationId 'com.oralix.cran'; minSdk 26; targetSdk 34; versionCode 5; versionName '3.2' }
+    defaultConfig { applicationId 'com.oralix.cran'; minSdk 26; targetSdk 34; versionCode 6; versionName '3.3' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
     // Signature : keystore.properties reste sur ta machine (voir README)
     def ks = rootProject.file('keystore.properties')

@@ -7,7 +7,6 @@ pas permis de le copier, de le modifier, de le redistribuer ou de le vendre.
 Les éléments tiers gardent leur propre licence :
 - MediaPipe Pose, TensorFlow Lite Web, modèle AIY food_V1 : Apache 2.0
 - react-body-highlighter (carte du corps) : MIT, (c) 2020 GV79
-- Jaro, modifiée et renommée « Cran Titre » (lettres V et v redessinées) : SIL OFL 1.1, (c) 2023 The Jaro Project Authors
 - Figtree : SIL OFL 1.1
 - app/src/main/assets/www/fao.js, extrait de la table FAO/INFOODS pour l'Afrique de l'Ouest (2019) :
   CC BY-NC-SA 3.0 IGO, (c) FAO 2020, usage non commercial

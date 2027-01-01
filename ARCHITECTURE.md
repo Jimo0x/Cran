@@ -27,9 +27,9 @@ Il n'y a pas de serveur. Pour distribuer l'app à d'autres personnes, il en faud
 - **Posture** : médiane de 12 images par vue. Seuils : épaules et bassin 3°, tête 5°, genoux 8°, tête en avant 22°, buste 7°. Ce sont des choix pratiques, pas des seuils cliniques.
 
 ## Parcours critiques
-- **Accueil** : langue, santé, posture, mesures, objectifs, matériel. Posture et mesures peuvent être passées.
+- **Accueil** : une question par écran, les choix simples passent seuls à la suite. Posture et mesures peuvent être passées.
 - **Analyse** : consigne en gros caractères lisible à 3 m, prise automatique après 1,5 s d'immobilité, signal sonore, deuxième vue, puis contrôle de concordance des proportions entre les deux vues.
-- **Séance** : l'écran entier change de couleur selon la phase (rouge effort, vert repos, jaune échauffement). Une séance interrompue reprend où elle en était. « J'ai mal » retire l'exercice du programme.
+- **Séance** : un anneau se vide autour du chrono, bleu à l'effort et gris au repos. Une séance interrompue reprend où elle en était. « J'ai mal » retire l'exercice du programme.
 
 ## Données de santé
 - Stockées dans l'espace privé de l'app, protégé par le chiffrement du téléphone ; exclues des sauvegardes automatiques Android.
@@ -41,7 +41,7 @@ Il n'y a pas de serveur. Pour distribuer l'app à d'autres personnes, il en faud
 - Avant une publication, il faudra encore : politique de confidentialité, déclaration des données de santé sur le Play Store, et étude de la loi applicable (au Bénin, le Code du numérique et l'APDP).
 
 ## Composants tiers
-MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 (Apache 2.0). Carte du corps tirée de react-body-highlighter (MIT, © 2020 GV79). Polices Jaro, modifiée sous le nom Cran Titre, et Figtree (SIL OFL 1.1).
+MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 (Apache 2.0). Carte du corps tirée de react-body-highlighter (MIT, © 2020 GV79). Police Figtree (SIL OFL 1.1).
 
 ## Ajouts de la version 3
 
@@ -67,9 +67,12 @@ Le Play Store interdit ce mode de mise à jour : il faudra le retirer pour une v
 
 ## Ajouts de la version 3.2
 
-- **Identité** : un cran est une entaille. Une séance faite taille une encoche dans le bâton (`baton`), coupe le bord de la page d'accueil (`notched`) et donne sa forme au logo. Dans toute l'app, un V coupé à droite signale ce qui se touche. Aucun arrondi décoratif.
 - `reps.js` : règles de technique (`FORM`) lues à chaque répétition. Un conseil n'est dit que si le défaut revient deux fois de suite. La colonne n'est pas visible par MediaPipe : le dos rond n'est donc pas jugé. Les seuils sont calés sur 8 vidéos et restent des choix pratiques.
 - `errs.js` et `Fig.bad` : l'erreur la plus courante, animée à côté du bon geste.
 - `dishes.js` : dessin de chaque aliment et mesures de cuisine moyennes (boule, louche, morceau).
 - `ShareProvider` : prête l'image de fin de séance à l'application choisie. L'image ne contient ni poids du corps, ni mesures, ni photo.
 - `tests/` : lancer `node --test tests/*.test.js`.
+
+## Design, depuis la version 3.3
+
+Un fond neutre, du blanc et un seul bleu, celui du logo d'origine. Pas de forme décorative. La signature est la barre chargée : elle forme le logo et montre la semaine, un disque par séance faite. Une seule question par écran, y compris l'effort ressenti après une série.
