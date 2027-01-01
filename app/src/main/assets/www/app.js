@@ -82,7 +82,7 @@ const head = (title, sub) => `<header class="top"><button class="back" data-a="b
 
 /* ---------- formulaires, partagés entre l'accueil et le profil ---------- */
 const F = {
-  lang: () => `<h1 class="big">${S.done ? t('Langue et affichage', 'Language and display', 'Idioma y pantalla') : t('Bienvenue dans Cran', 'Welcome to Cran', 'Te damos la bienvenida a Cran')}</h1>${S.done ? '' : `<p class="lead">${t('Ton entraînement, ta posture et tes repas. Sans compte, sans Internet.', 'Your training, posture and meals. No account, no Internet.', 'Tu entrenamiento, postura y comidas. Sin cuenta ni Internet.')}</p>`}
+  lang: () => `<h1 class="big">${S.done ? t('Langue et affichage', 'Language and display', 'Idioma y pantalla') : t('Bienvenue dans Cran', 'Welcome to Cran', 'Te damos la bienvenida a Cran')}</h1>${S.done ? '' : `<p class="lead">${t('Ton entraînement, ta posture et tes repas. Sans compte : tout reste sur ton téléphone.', 'Your training, posture and meals. No account: everything stays on your phone.', 'Tu entrenamiento, postura y comidas. Sin cuenta: todo queda en tu teléfono.')}</p>`}
     ${chips('lang', [['fr', 'Français'], ['en', 'English'], ['es', 'Español']], S.lang)}
     <h2>${t('Affichage', 'Display', 'Pantalla')}</h2><div class="themes">${[['light', t('Clair', 'Light', 'Claro')], ['dark', t('Sombre', 'Dark', 'Oscuro')]].map(([v, l]) => `<button data-a="set" data-k="theme" data-v="${v}" aria-pressed="${S.theme === v}"><i class="mini ${v}"><i></i><i></i><i></i></i>${l}</button>`).join('')}</div>
     ${S.done ? '' : F.who()}
@@ -181,6 +181,7 @@ V.train = () => {
   return `<main class="home"><section class="hero ${s.kind}">${fig(heroFig(s), '', `data-look="${s.kind}"`)}<div><p>${t('Semaine', 'Week', 'Semana')} ${s.week}, ${t('séance', 'session', 'sesión')} ${i + 1} ${t('sur', 'of', 'de')} ${S.p.days}</p><h1>${tr(KIND[s.kind])}</h1><p>${s.minutes} min, ${sub}${s.deload ? ', ' + t('semaine légère', 'light week', 'semana ligera') : ''}</p></div>
   ${S.live ? `<button class="btn go" data-a="go" data-v="live">${t('Reprendre la séance', 'Resume session', 'Reanudar la sesión')}</button>` : `<button class="btn go" data-a="start">${t('Commencer', 'Start', 'Empezar')}</button>`}</section>
   ${S.live ? `<button class="btn ghost" data-a="drop">${t('Abandonner cette séance', 'Discard this session', 'Descartar esta sesión')}</button>` : ''}
+  ${S.live ? '' : updBar()}
   ${tired ? `<p class="note">${t('Moins de 18 heures depuis ta dernière séance. Un jour de repos te fera sûrement plus de bien.', 'Less than 18 hours since your last session. A rest day will likely do you more good.', 'Menos de 18 horas desde tu última sesión. Un día de descanso probablemente te venga mejor.')}</p>` : ''}
   ${!S.rem && !S.remNo && H.length ? `<div class="ask"><div><strong>${t('Un rappel les jours d\'entraînement ?', 'A reminder on training days?', '¿Un aviso los días de entrenamiento?')}</strong></div><button data-a="go" data-v="edit/remind">${t('Choisir', 'Choose', 'Elegir')}</button><button class="x" data-a="remno" aria-label="${t('Non merci', 'No thanks', 'No, gracias')}">×</button></div>` : ''}
   <h2>${t('Au programme', 'In this session', 'En esta sesión')}</h2>
@@ -248,6 +249,7 @@ function finish() {
   if (any) { const prs = Engine.commit(S.p, S.st, L); S.recap = { prs, kind: L.kind, blocks: L.blocks.filter(b => b.done.length).map(b => ({ ex: b.ex, done: b.done })), ...S.st.hist[S.st.hist.length - 1] }; }
   S.live = null; save(); sync(); remind(); beep(1300, .6); location.replace('#/' + (any ? 'recap' : 'train'));
 }
+const camIco = '<svg viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4v12H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z"/></svg>';
 V.live = () => {
   const L = S.live; if (!L) return V.train(); awake(true);
   const s = step(), pct = Math.round(100 * L.i / L.steps.length);
@@ -262,7 +264,7 @@ V.live = () => {
   if (!L.draft) L.draft = { reps: prev && prev.reps < b.reps && e.unit !== 's' ? prev.reps : b.reps, load: e.inc ? (prev ? prev.load : b.load || (e.eq === 'bb' ? (S.imperial ? 45 * LB : 20) : e.inc * 2)) : 0, rpe: 0 };
   if (s.up) return `<div class="live set warmup">${bar}<section><p class="ph">${t('Échauffement', 'Warm-up', 'Calentamiento')} ${s.n + 1} ${t('sur', 'of', 'de')} ${b.warm.length}</p><h1>${tr(e.name)}</h1><div class="stage">${fig(e.id)}</div><p class="bigset">${s.up.reps} × ${wt(s.up.load)}</p>${e.eq === 'bb' ? plates(s.up.load) : ''}<p class="fine">${t('Léger et propre. Ces séries ne comptent pas.', 'Light and clean. These sets don\'t count.', 'Ligero y limpio. Estas series no cuentan.')}</p></section><footer><button class="btn act" data-a="skip">${t('C\'est fait', 'Done', 'Hecho')}</button></footer></div>`;
   const d = L.draft;
-  return `<div class="live set">${bar}<section><p class="ph">${t('Série', 'Set', 'Serie')} ${s.n + 1} ${t('sur', 'of', 'de')} ${b.sets}</p><h1>${tr(e.name)}</h1><button class="stage" data-a="cue" aria-expanded="${!!S.live.cue}">${fig(e.id)}<span>${S.live.cue ? tr(e.cue) : t('Voir la consigne', 'Show the cue', 'Ver la indicación')}</span></button>
+  return `<div class="live set">${bar}<section><div class="phr"><p class="ph">${t('Série', 'Set', 'Serie')} ${s.n + 1} ${t('sur', 'of', 'de')} ${b.sets}</p>${COUNT[e.id] ? `<button class="cambtn" data-a="go" data-v="count">${camIco}${t('Compter', 'Count', 'Contar')}</button>` : ''}</div><h1>${tr(e.name)}</h1><button class="stage" data-a="cue" aria-expanded="${!!S.live.cue}">${fig(e.id)}<span>${S.live.cue ? tr(e.cue) : t('Voir la consigne', 'Show the cue', 'Ver la indicación')}</span></button>
     <div class="two"><div class="stp"><span>${e.unit === 's' ? t('Secondes', 'Seconds', 'Segundos') : t('Répétitions', 'Reps', 'Repeticiones')}</span><div><button data-a="reps" data-v="${e.unit === 's' ? -5 : -1}" aria-label="−">−</button><output id="reps">${d.reps}</output><button data-a="reps" data-v="${e.unit === 's' ? 5 : 1}" aria-label="+">+</button></div></div>
     ${e.inc ? `<div class="stp"><span>${t('Charge', 'Load', 'Carga')}</span><div><button data-a="load" data-v="-1" aria-label="−">−</button><output>${wt(d.load)}</output><button data-a="load" data-v="1" aria-label="+">+</button></div></div>` : ''}</div>
     ${e.eq === 'bb' ? plates(d.load) : ''}
@@ -382,6 +384,42 @@ async function poseFile(file) {
   } catch (e) { toast(t('Cette image ne s\'ouvre pas. Essaie une photo JPG ou PNG.', 'This image won\'t open. Try a JPG or PNG.', 'Esta imagen no se abre. Prueba JPG o PNG.')); }
   me.busy = false;
 }
+/* ---------- comptage des répétitions par la caméra ---------- */
+const CHINT = {
+  nobody: HINT.nobody, hidden: ['Tourne-toi un peu : je te vois mal', 'Turn a little: I can\'t see you well', 'Gírate un poco: no te veo bien'], feet: ['Recule : je dois voir tes pieds', 'Step back: I need to see your feet', 'Aléjate: debo ver tus pies'],
+  still: ['Mets-toi en place', 'Get into place', 'Colócate'], down: ['Installe-toi au sol ou sur le banc', 'Get down on the floor or bench', 'Ponte en el suelo o en el banco'], bar: ['Suspends-toi à la barre', 'Hang from the bar', 'Cuélgate de la barra'], dark: HINT.dark, load: HINT.load,
+  ready: ['C\'est parti', 'Go', 'Adelante'], goal: ['Objectif atteint', 'Target reached', 'Objetivo cumplido']
+};
+let cnt = null, kept = null;
+V.count = () => { const L = S.live, s = L && step(), b = s && s.k === 'set' && !s.up && L.blocks[s.b]; if (!b || !COUNT[b.ex]) return V.live(); const e = EX[b.ex], m = facing === 'user' ? 'mir' : '';
+  return `<div class="cam posture count"><video id="vid" playsinline muted class="${m}"></video><canvas id="ov" class="${m}"></canvas>
+  <header><button data-a="back">${t('Quitter', 'Close', 'Salir')}</button><b>${tr(e.name)}</b><span>${voiceBtn()}<button data-a="flip" aria-label="${t('Changer de caméra', 'Flip camera', 'Cambiar cámara')}"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0114-3l2 2M20 4v4h-4M20 15a8 8 0 01-14 3l-2-2M4 20v-4h4"/></svg></button></span></header>
+  <p id="hint" role="status">${tr(HINT.load)}</p>
+  <footer><p class="num"><b id="n">${kept && kept.i === L.i ? kept.n : 0}</b><span>${t('objectif', 'target', 'objetivo')} ${b.reps}</span></p><span>${t('Pose le téléphone à 2 ou 3 mètres, tout le corps visible. De profil, c\'est plus précis.', 'Put the phone 2 to 3 metres away with your whole body visible. Side-on is more accurate.', 'Pon el teléfono a 2 o 3 metros, con todo el cuerpo visible. De perfil es más preciso.')}</span><button class="btn act" data-a="endcount">${t('Terminer la série', 'End the set', 'Terminar la serie')}</button></footer></div>`; };
+async function runCount() {
+  const L = S.live, b = L.blocks[step().b], rc = new RepCounter(b.ex), me = cnt = { rc }; let msg = '', bad = 0, n = 0, ms = 0, lum = 128; awake(true);
+  if (!kept || kept.i !== L.i) kept = { i: L.i, n: 0 }; rc.n = kept.n;
+  const hint = k => { const e = $('#hint'); if (!e || msg === k) return; msg = k; e.textContent = tr(CHINT[k]); e.dataset.s = k === 'ready' || k === 'goal' ? 'ok' : ''; if (k !== 'load') say(tr(CHINT[k]), k === 'ready'); };
+  const model = getPose().then(() => 1, () => 0); let cam = false;
+  try { cam = await Cam.open($('#vid'), facing); if (!cam) return; } catch (e) { if (cnt === me) { camFail(e, 'posefile'); const f = document.querySelector('.fail label'); if (f) f.remove(); } return; }
+  if (!await model) { if (cnt === me) $('#hint').textContent = t('Le comptage ne démarre pas. Mets à jour « Android System WebView » dans le Play Store, puis réessaie.', 'Counting won\'t start. Update “Android System WebView” in the Play Store, then try again.', 'El conteo no arranca. Actualiza «Android System WebView» en Play Store.'); return; }
+  pose.reset(); const c = document.createElement('canvas'), g = c.getContext('2d'), l = document.createElement('canvas'), lg = l.getContext('2d', { willReadFrequently: true }); l.width = l.height = 24;
+  while (cnt === me) {
+    const v = $('#vid'); if (!v) break; if (!v.videoWidth || v.readyState < 2) { await new Promise(r => setTimeout(r, 80)); continue; }
+    const k = Math.min(1, 560 / Math.max(v.videoWidth, v.videoHeight)), w = Math.round(v.videoWidth * k), h = Math.round(v.videoHeight * k), t0 = performance.now(); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } g.drawImage(v, 0, 0, w, h);
+    if (n % 20 === 0) { lg.drawImage(c, 0, 0, 24, 24); const d = lg.getImageData(0, 0, 24, 24).data; lum = 0; for (let i = 0; i < d.length; i += 4) lum += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; lum /= 576; }
+    let lm = null; try { lm = await detect(c, w, h); bad = 0; } catch (e) { if (++bad > 5) { try { pose.close(); } catch (x) {} pose = null; bad = 0; try { await getPose(); } catch (x) {} } }
+    if (cnt !== me) break; if (++n > 3 && n < 14) ms += performance.now() - t0; if (n === 14 && ms / 10 > 130 && !S.lite) { S.lite = true; save(); pose.setOptions({ modelComplexity: 0 }); }
+    draw(lm); const was = rc.ready, now = performance.now(), rep = rc.feed(now, lm, lm && pose.last.poseWorldLandmarks);
+    if (rep) { kept.n = rc.n; const o = $('#n'); if (o) { o.textContent = rc.n; o.classList.remove('pop'); void o.offsetWidth; o.classList.add('pop'); } beep(990, .08); if (rc.n === b.reps) { buzz(300); hint('goal'); say(rc.n + '. ' + tr(CHINT.goal), 1); } else say(String(rc.n), 1); }
+    else if (rc.ready && !was) { beep(1200, .3); hint('ready'); document.querySelector('.count').classList.add('on'); }
+    else if (!rc.ready) hint(lum < 30 ? 'dark' : rc.why || 'still');
+    // série finie : la personne s'est relevée, ou ne bouge plus depuis 12 secondes
+    if (rc.n > 0 && (rc.gone || (rc.last && now - rc.last > 12000))) return endCount();
+    await new Promise(r => setTimeout(r, 8));
+  }
+}
+function endCount() { const L = S.live, n = kept && kept.i === L.i ? kept.n : 0; if (n && L.draft) { L.draft.reps = n; save(); say(n + ' ' + t(n > 1 ? 'répétitions' : 'répétition', n > 1 ? 'reps' : 'rep', n > 1 ? 'repeticiones' : 'repetición'), 1); buzz(200); } kept = null; cnt = null; back('live'); }
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
 function draw(lm) { const c = $('#ov'), v = $('#vid'); if (!c || !v) return; c.width = lm ? lm.W : v.videoWidth; c.height = lm ? lm.H : v.videoHeight; if (!lm) return; const g = c.getContext('2d'); g.lineWidth = c.width / 130; g.strokeStyle = '#FF8A1F'; g.lineCap = 'round'; BONES.forEach(([a, b]) => { if (lm[a].v > .4 && lm[b].v > .4) { g.beginPath(); g.moveTo(lm[a].x, lm[a].y); g.lineTo(lm[b].x, lm[b].y); g.stroke(); } }); }
 const side = s => s === 'l' ? t('gauche', 'left', 'izquierdo') : t('droit', 'right', 'derecho');
@@ -462,14 +500,16 @@ async function aiMeal() {
 }
 let q = '';
 const gName = it => Object.keys(it).filter(k => k !== 'huile').map((k, i) => i ? tr(FOOD[k][0]).toLowerCase() : tr(FOOD[k][0])).join(', ');
-const found = () => { const n = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').toLowerCase(), w = n(q.trim()); return Object.keys(FOOD).filter(id => !w || FOOD[id][0].some(x => n(x).includes(w))).slice(0, w ? 12 : 8); };
+const found = () => { const n = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').toLowerCase(), w = n(q.trim()).split(/\s+/).filter(Boolean); if (!w.length) return Object.keys(FOOD).slice(0, 8);
+  const sc = id => { let b = 0; FOOD[id][0].forEach((x, i) => { const y = n(x); if (w.every(k => y.includes(k))) b = Math.max(b, (y.startsWith(w[0]) ? 4 : new RegExp('\\b' + w[0].replace(/[^a-z0-9]/g, '.')).test(y) ? 3 : 1) + (i === { fr: 0, en: 1, es: 2 }[S.lang] ? 1 : 0) - y.length / 200); }); return b; };
+  return Object.keys(FOOD).map(id => [id, sc(id)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 25).map(x => x[0]); };
 const results = () => found().map(id => `<button class="res" data-a="addfood" data-v="${id}"><span>${tr(FOOD[id][0])}</span><b>${FOOD[id][1]} kcal / 100 g</b></button>`).join('') || `<p class="fine">${t('Pas dans la liste. Choisis l\'aliment le plus proche.', 'Not in the list. Pick the closest food.', 'No está en la lista. Elige el más parecido.')}</p>`;
 V.compose = () => { if (!draft) return V.food(); const s = sum(draft.items), m = { wait: t('Analyse du plat en cours…', 'Analysing your plate…', 'Analizando el plato…'), ok: t('Estimation à partir de la photo. Corrige les quantités si besoin.', 'Estimated from the photo. Fix the amounts if needed.', 'Estimación a partir de la foto. Corrige las cantidades.'), none: t('Aucun aliment reconnu. Ajoute-les ci-dessous.', 'No food recognised. Add it below.', 'Ningún alimento reconocido. Añádelo abajo.'), key: t('Clé API refusée. Vérifie-la dans Profil.', 'API key rejected. Check it in Profile.', 'Clave API rechazada. Revísala en Perfil.'), busy: t('Service saturé ou limite atteinte. Réessaie dans un moment.', 'Service busy or limit reached. Try again shortly.', 'Servicio saturado o límite alcanzado. Inténtalo luego.'), refused: t('Le service a refusé la demande. Vérifie le crédit de ton compte API.', 'The service rejected the request. Check your API account credit.', 'El servicio rechazó la solicitud. Revisa el crédito de tu cuenta API.'), net: t('Pas de réponse. Vérifie ta connexion.', 'No answer. Check your connection.', 'Sin respuesta. Revisa tu conexión.'), local: t('Touche ce qu\'il y a dans ton assiette, puis ajuste les grammes.', 'Tap what is on your plate, then adjust the grams.', 'Toca lo que hay en tu plato y ajusta los gramos.'), fail: t('La reconnaissance ne démarre pas sur ce téléphone. Choisis les aliments ci-dessous.', 'Recognition won\'t start on this phone. Pick the foods below.', 'El reconocimiento no arranca en este teléfono. Elige los alimentos abajo.') }[draft.ai];
   return `<main>${head(t('Ton plat', 'Your meal', 'Tu plato'))}${photo ? `<img class="ph" src="${photo}" alt="">` : ''}${m ? `<p class="note ${draft.ai === 'ok' ? 'ok' : ''}" role="status">${m}${['net', 'busy'].includes(draft.ai) ? ` <button class="link" data-a="retry">${t('Réessayer', 'Try again', 'Reintentar')}</button>` : ''}</p>` : ''}
   ${draft.guess && draft.guess.length ? `<div class="guess">${draft.guess.map((x, i) => x.used ? '' : `<button data-a="guess" data-v="${i}">${dish(x.it)}<strong>${gName(x.it)}</strong><span>${num(Engine.macros(x.it).kcal, 0)} kcal</span><i style="width:${Math.round(Math.min(1, x.s) * 100)}%"></i></button>`).join('')}</div>` : ''}
   ${draft.items.length ? `<div class="list plan">${draft.items.map((i, n) => `<div class="item"><div><strong>${esc(i.n)}</strong><span id="k${n}">${num(i.k * i.g / 100, 0)} kcal</span></div><label class="g"><input inputmode="numeric" data-c="grams" data-k="${n}" value="${i.g}" aria-label="${esc(i.n)}, g"> g</label><button class="x" data-a="rmfood" data-v="${n}" aria-label="${t('Retirer', 'Remove', 'Quitar')}">×</button></div>`).join('')}</div>
   <div id="tot">${totals(s)}</div><button class="btn act" data-a="savemeal">${t('Enregistrer le repas', 'Save meal', 'Guardar la comida')}</button>` : ''}
-  <h2>${t('Ajouter un aliment', 'Add a food', 'Añadir un alimento')}</h2><input class="search" data-c="q" value="${esc(q)}" placeholder="${t('Riz, poulet, gombo…', 'Rice, chicken, okra…', 'Arroz, pollo, okra…')}" aria-label="${t('Rechercher', 'Search', 'Buscar')}"><div id="res">${results()}</div></main>`; };
+  <h2>${t('Ajouter un aliment', 'Add a food', 'Añadir un alimento')}</h2><input class="search" data-c="q" value="${esc(q)}" placeholder="${t('Riz, poulet, gombo…', 'Rice, chicken, okra…', 'Arroz, pollo, okra…')}" aria-label="${t('Rechercher', 'Search', 'Buscar')}"><div id="res">${results()}</div><p class="fine">${t('Valeurs : table FAO/INFOODS pour l\'Afrique de l\'Ouest (2019), complétée par des moyennes courantes.', 'Values: FAO/INFOODS table for Western Africa (2019), completed with common averages.', 'Valores: tabla FAO/INFOODS de África Occidental (2019), completada con promedios comunes.')}</p></main>`; };
 const totals = s => `<p class="tot"><b>${num(s.kcal, 0)} kcal</b> ${t('Protéines', 'Protein', 'Proteínas')} ${num(s.p, 0)} g, ${t('glucides', 'carbs', 'hidratos')} ${num(s.c, 0)} g, ${t('lipides', 'fat', 'grasas')} ${num(s.f, 0)} g</p>`;
 
 /* ---------- progrès ---------- */
@@ -514,6 +554,7 @@ V.me = () => { const N = Engine.needs(S.p), dn = S.rem && S.rem.days ? Array.fro
   </div><h2>${t('Application', 'App', 'Aplicación')}</h2><div class="list">${li('edit/coach', t('Coach et voix', 'Coach and voice', 'Coach y voz'), S.voice ? t('Voix activée', 'Voice on', 'Voz activada') : t('Voix coupée', 'Voice off', 'Voz desactivada'))}
   ${li('edit/lang', t('Langue, affichage, unités', 'Language, display, units', 'Idioma, pantalla, unidades'), { fr: 'Français', en: 'English', es: 'Español' }[S.lang])}
   ${li('edit/key', t('Reconnaissance des plats', 'Meal recognition', 'Reconocimiento de platos'), S.key ? t('Sur le téléphone et avec Claude', 'On the phone and with Claude', 'En el teléfono y con Claude') : t('Sur le téléphone, sans Internet', 'On the phone, offline', 'En el teléfono, sin Internet'))}
+  ${li('edit/update', t('Mises à jour', 'Updates', 'Actualizaciones'), UPD.v ? t('Version ', 'Version ', 'Versión ') + esc(UPD.v) + ' ' + t('disponible', 'available', 'disponible') : t('À jour', 'Up to date', 'Al día') + (window.Native && Native.version ? ' (' + Native.version() + ')' : ''))}
   ${li('data', t('Mes données', 'My data', 'Mis datos'), t('Confidentialité, copie, suppression', 'Privacy, copy, deletion', 'Privacidad, copia, eliminación'))}</div>
   <h2>${t('Tes besoins estimés', 'Your estimated needs', 'Tus necesidades estimadas')}</h2><div class="list plan"><div class="item"><span>${t('Dépense par jour', 'Daily burn', 'Gasto diario')}</span><b>${num(N.tdee, 0)} kcal</b></div><div class="item"><span>${t('Cible par jour', 'Daily target', 'Objetivo diario')}</span><b>${num(N.kcal, 0)} kcal</b></div><div class="item"><span>${t('Protéines', 'Protein', 'Proteínas')}</span><b>${N.prot} g</b></div>${N.rfm ? `<div class="item"><div>${t('Masse grasse', 'Body fat', 'Grasa corporal')}<span>${t('Formule taille et tour de taille, à quelques points près', 'Height and waist formula, give or take a few points', 'Fórmula altura y cintura, con unos puntos de margen')}</span></div><b>≈ ${N.rfm} %</b></div>` : ''}</div></main>${tabs('me')}`; };
 F.key = () => `<h1 class="big">${t('Reconnaissance des plats', 'Meal recognition', 'Reconocimiento de platos')}</h1><p class="lead">${t('Les plats sont déjà reconnus sur le téléphone, sans Internet. En option, Claude, une IA d\'Anthropic, peut aussi estimer les grammes.', 'Meals are already recognised on the phone, offline. As an option, Claude, Anthropic\'s AI, can also estimate the grams.', 'Los platos ya se reconocen en el teléfono, sin Internet. Como opción, Claude, la IA de Anthropic, puede estimar los gramos.')}</p>
@@ -526,8 +567,42 @@ V.data = () => `<main>${head(t('Mes données', 'My data', 'Mis datos'))}<ul clas
   <li>${t('Tout est stocké sur ce téléphone, dans l\'espace privé de l\'app. Il n\'y a ni compte ni serveur.', 'Everything is stored on this phone, in the app\'s private space. There is no account and no server.', 'Todo se guarda en este teléfono, en el espacio privado de la app. Sin cuenta ni servidor.')}</li>
   <li>${t('Les photos de posture ne sont jamais enregistrées ni envoyées.', 'Posture photos are never saved or sent.', 'Las fotos de postura nunca se guardan ni se envían.')}</li>
   <li>${t('Une photo de plat ne quitte le téléphone que si tu as ajouté une clé Claude.', 'A meal photo only leaves the phone if you added a Claude key.', 'Una foto de plato solo sale del teléfono si añadiste una clave de Claude.')}</li>
+  <li>${t('L\'app demande à GitHub si une nouvelle version existe. Aucune de tes données ne part avec cette demande.', 'The app asks GitHub whether a new version exists. None of your data goes with that request.', 'La app pregunta a GitHub si hay una versión nueva. Ninguno de tus datos va con esa petición.')}</li>
   <li>${t('Désinstaller l\'app efface tout. Fais une copie avant.', 'Uninstalling erases everything. Make a copy first.', 'Desinstalar la app lo borra todo. Haz antes una copia.')}</li></ul>
   <button class="btn" data-a="export">${t('Enregistrer une copie', 'Save a copy', 'Guardar una copia')}</button><label class="btn ghost">${t('Restaurer une copie', 'Restore a copy', 'Restaurar una copia')}<input type="file" data-c="import" hidden></label><button class="btn ghost danger" data-a="wipe">${t('Tout effacer', 'Erase everything', 'Borrar todo')}</button></main>`;
+
+/* ---------- mise à jour de l'application ---------- */
+/* Android lit la dernière version publiée sur GitHub et la transmet ici ; rien n'est envoyé à part la demande. */
+const UPD = { now: '', v: '', url: '', sha: '', size: 0, notes: '', st: '', pc: 0 };
+const newer = (a, b) => { const x = String(a).replace(/^\D+/, '').split('.').map(Number), y = String(b).replace(/^\D+/, '').split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; };
+const b64 = x => new TextDecoder().decode(Uint8Array.from(atob(x), c => c.charCodeAt(0)));
+function checkUpdate(hand) { if (!window.Native || !Native.checkUpdate) return; if (!hand && (S.noUpd || Date.now() - (S.updT || 0) < 6 * 36e5 && !(S.updV && newer(S.updV, Native.version())))) return; UPD.hand = hand; UPD.st = 'check'; if (hand) render(); Native.checkUpdate(); }
+function updateInfo(x) {
+  const hand = UPD.hand; UPD.hand = 0; UPD.st = ''; UPD.now = Native.version();
+  try {
+    const r = JSON.parse(b64(x)), a = (r.assets || []).find(a => /\.apk$/i.test(a.name) && a.state !== 'starter'); S.updT = Date.now();
+    if (a && newer(r.tag_name, UPD.now)) { Object.assign(UPD, { v: String(r.tag_name).replace(/^\D+/, ''), url: a.browser_download_url, sha: (a.digest || '').replace('sha256:', ''), size: a.size, notes: String(r.body || '').replace(/[*_#`>]/g, '').trim() }); S.updV = UPD.v; } else { UPD.v = ''; S.updV = ''; if (hand) toast(t('Tu as la dernière version.', 'You have the latest version.', 'Tienes la última versión.')); } save();
+  } catch (e) { if (hand) toast(t('Impossible de vérifier. Regarde ta connexion Internet.', 'Could not check. Look at your Internet connection.', 'No se pudo comprobar. Revisa tu conexión.')); }
+  if (UPD.v && !hand && S.updSeen !== UPD.v && /^#\/(train|food|progress|me)$/.test(location.hash) && !$('#dlg').open) { S.updSeen = UPD.v; save(); render(); updSheet(); } else if (/^#\/(train|me|edit\/update)$/.test(location.hash) && !$('#dlg').open) render();
+}
+const updMsg = () => ({
+  down: `<div class="dl"><i style="width:${UPD.pc}%"></i></div><p>${t('Téléchargement', 'Downloading', 'Descargando')} : ${UPD.pc} %</p>`,
+  install: `<p>${t('Confirme dans la fenêtre d\'Android. Cran se ferme un instant, puis tu le rouvres.', 'Confirm in the Android window. Cran closes for a moment, then you reopen it.', 'Confirma en la ventana de Android. Cran se cierra un momento y luego lo abres.')}</p>`,
+  allow: `<p>${t('Autorise Cran à installer ses mises à jour, puis reviens ici. C\'est demandé une seule fois.', 'Allow Cran to install its updates, then come back. You only do this once.', 'Permite que Cran instale sus actualizaciones y vuelve. Solo una vez.')}</p>`,
+  net: `<p class="note warn">${t('Le téléchargement s\'est arrêté. Vérifie ta connexion et recommence.', 'The download stopped. Check your connection and try again.', 'La descarga se detuvo. Revisa tu conexión y repite.')}</p>`,
+  bad: `<p class="note warn">${t('Le fichier reçu n\'est pas celui attendu. Il a été supprimé, rien n\'a changé.', 'The file received is not the expected one. It was deleted and nothing changed.', 'El archivo recibido no es el esperado. Se eliminó y nada cambió.')}</p>`,
+  sign: `<p class="note warn">${t('Android refuse ce fichier : il n\'est pas signé avec la même clé que ton application.', 'Android rejects this file: it is not signed with the same key as your app.', 'Android rechaza este archivo: no está firmado con la misma clave.')}</p>`,
+  space: `<p class="note warn">${t('Il manque de la place sur le téléphone.', 'Not enough space on the phone.', 'Falta espacio en el teléfono.')}</p>`,
+  cancel: `<p>${t('Installation annulée. Tu peux recommencer quand tu veux.', 'Installation cancelled. You can try again any time.', 'Instalación cancelada. Puedes repetir cuando quieras.')}</p>`
+}[UPD.st] || '');
+function updSheet() { const busy = UPD.st === 'down' || UPD.st === 'install'; UPD.open = 1;
+  sheet(`<h2>Cran ${esc(UPD.v)}</h2><p>${t('Une mise à jour est prête. Tes séances, tes repas et tes réglages sont gardés.', 'An update is ready. Your sessions, meals and settings are kept.', 'Hay una actualización. Tus sesiones, comidas y ajustes se conservan.')}</p>${UPD.notes ? `<div class="notes">${esc(UPD.notes).slice(0, 900).replace(/\r?\n/g, '<br>')}</div>` : ''}<div id="upd">${updMsg()}</div>${busy ? '' : `<button class="btn act" data-a="doupdate">${UPD.st === 'allow' ? t('Continuer', 'Continue', 'Continuar') : t('Mettre à jour', 'Update', 'Actualizar')} (${num(UPD.size / 1e6, 0)} ${t('Mo', 'MB', 'MB')})</button>`}<button class="btn ghost" data-a="askNo">${busy ? t('Masquer', 'Hide', 'Ocultar') : t('Plus tard', 'Later', 'Más tarde')}</button>`); }
+/* Android annonce chaque étape : down, install, allow, net, bad, sign, space, cancel */
+function updateState(st, pc) { const same = UPD.st === st; UPD.st = st; UPD.pc = pc || 0; if (!$('#dlg').open || !$('#upd')) { if (st !== 'down' && st !== 'install' && !/^#\/(live|count|scan)/.test(location.hash)) updSheet(); return; } if (same) { $('#upd').innerHTML = updMsg(); } else updSheet(); }
+const updBar = () => UPD.v ? `<div class="ask upd"><div><strong>${t('Cran', 'Cran', 'Cran')} ${esc(UPD.v)} ${t('est disponible', 'is available', 'está disponible')}</strong></div><button data-a="showupdate">${t('Voir', 'View', 'Ver')}</button></div>` : '';
+F.update = () => `<h1 class="big">${t('Mises à jour', 'Updates', 'Actualizaciones')}</h1><p class="lead">${t('Version installée', 'Installed version', 'Versión instalada')} : ${window.Native && Native.version ? Native.version() : '—'}</p>${updBar() || ''}
+  <button class="btn ghost" data-a="chkupdate" ${UPD.st === 'check' ? 'disabled' : ''}>${UPD.st === 'check' ? t('Vérification', 'Checking', 'Comprobando') : t('Vérifier maintenant', 'Check now', 'Comprobar ahora')}</button>
+  <h2>${t('Vérification automatique', 'Automatic check', 'Comprobación automática')}</h2>${chips('autoUpd', [['1', t('Activée', 'On', 'Activada')], ['0', t('Coupée', 'Off', 'Desactivada')]], S.noUpd ? '0' : '1')}<p class="fine">${t('Cran demande à GitHub le numéro de la dernière version, au plus toutes les 6 heures. Aucune de tes données n\'est envoyée.', 'Cran asks GitHub for the latest version number, at most every 6 hours. None of your data is sent.', 'Cran pregunta a GitHub el número de la última versión, como mucho cada 6 horas. No se envía ninguno de tus datos.')}</p>`;
 
 /* ---------- actions ---------- */
 const A = {
@@ -535,10 +610,12 @@ const A = {
   askYes: () => { $('#dlg').close(); askCb && askCb(); }, askNo: () => $('#dlg').close(),
   onb: v => { S.onb += +v; if (S.onb >= ONB.length) { S.done = true; S.onb = 0; save(); return location.replace('#/train'); } save(); render(); scrollTo(0, 0); },
   onbgo: () => { S.onb = 3; save(); location.replace('#/onb'); },
-  set: (v, k) => { if (k === 'lang') { S.lang = v; document.documentElement.lang = v; } else if (k === 'imperial') { S.imperial = v === '1'; applyUnits(); } else if (k === 'theme') { S.theme = v; theme(); } else if (k === 'who') { S.who = v; coach(); } else if (k === 'tone') { S.tone = +v; coach(); } else if (k === 'lib') { libF = v; } else if (k.startsWith('c.')) { cust[k.slice(2)] = v; } else if (k === 'voice') { S.voice = v === '1'; if (S.voice) say(t('Voix activée', 'Voice on', 'Voz activada'), 1); } else if (k === 'sex') { S.p.body.sex = S.p.body.sex === v ? undefined : v; } else S.p[k] = +v; save(); render(); },
+  set: (v, k) => { if (k === 'lang') { S.lang = v; document.documentElement.lang = v; } else if (k === 'imperial') { S.imperial = v === '1'; applyUnits(); } else if (k === 'theme') { S.theme = v; theme(); } else if (k === 'who') { S.who = v; coach(); } else if (k === 'tone') { S.tone = +v; coach(); } else if (k === 'lib') { libF = v; } else if (k === 'autoUpd') { S.noUpd = v === '0'; } else if (k.startsWith('c.')) { cust[k.slice(2)] = v; } else if (k === 'voice') { S.voice = v === '1'; if (S.voice) say(t('Voix activée', 'Voice on', 'Voz activada'), 1); } else if (k === 'sex') { S.p.body.sex = S.p.body.sex === v ? undefined : v; } else S.p[k] = +v; save(); render(); },
   tog: (v, k) => { const a = S.p[k]; a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v); if (k === 'diet') S.plan = null; save(); render(); },
   prio: (v, k) => { S.p.goals[k] = +v; save(); render(); },
   start: () => startLive(),
+  showupdate: () => updSheet(), chkupdate: () => checkUpdate(1),
+  doupdate: () => { UPD.st = 'down'; UPD.pc = 0; updSheet(); Native.update(UPD.url, UPD.sha, UPD.v); },
   exo: v => exo(v), cal: v => { calOff = Math.min(0, calOff + +v); render(); },
   newex: v => { $('#dlg').close(); cust = { name: '', pat: v, eq: 'body', unit: 'r' }; go('edit/custom'); },
   savecustom: () => { const n = cust.name.trim(); if (!n) return toast(t('Donne un nom à l\'exercice.', 'Give the exercise a name.', 'Ponle un nombre al ejercicio.')); S.custom.push({ id: 'x' + Date.now().toString(36), name: n, pat: cust.pat, eq: cust.eq, unit: cust.unit === 's' ? 's' : 'r', load: cust.unit === 'k' }); loadCustom(); applyUnits(); save(); libF = cust.pat; toast(t('Exercice créé.', 'Exercise created.', 'Ejercicio creado.')); location.replace('#/lib'); },
@@ -567,6 +644,7 @@ const A = {
   guess: v => { const x = draft.guess[+v]; x.used = 1; for (const id in x.it) draft.items.push(fromDb(id, x.it[id])); render(); },
   settings: () => Native.settings(), again: () => render(),
   torch: () => { const b = $('#torch'), on = b.getAttribute('aria-pressed') !== 'true'; Cam.torch && Cam.torch(on).then(() => b.setAttribute('aria-pressed', on)).catch(() => { b.style.visibility = 'hidden'; }); },
+  endcount: () => endCount(),
   flip: () => { facing = facing === 'user' ? 'environment' : 'user'; render(); },
   shot: () => { const v = $('#vid'); if (v && v.videoWidth && v.readyState > 1) toPhoto(v, v.videoWidth, v.videoHeight); },
   manual: () => { photo = null; q = ''; draft = { items: [], ai: '' }; go('compose'); }, retry: () => S.key ? aiMeal() : local(draft),
@@ -607,10 +685,11 @@ function render() {
   if (!S.done && !['onb', 'scan', 'posture'].includes(k)) { k = 'onb'; }
   if (S.done && (k === 'onb' || !V[k])) k = 'train';
   const y = prevRoute === location.hash ? scrollY : 0, sec = $('.live.set section'), sy = sec ? sec.scrollTop : 0;
-  scan = null; stopCam(); if ($('#dlg').open) $('#dlg').close(); if (k !== 'live') { chrono = null; if (S.live && S.live.end) { S.live.rem = Math.max(1, Math.ceil((S.live.end - Date.now()) / 1000)); S.live.end = null; save(); } if (k !== 'scan') awake(false); }
-  app.innerHTML = V[k](r[1]); if (prevRoute === location.hash) scrollTo(0, y); else scrollTo(0, 0); prevRoute = location.hash; lastSec = -1; if (k === 'live') $('#toast').className = '';
+  scan = null; stopCam(); if ($('#dlg').open) $('#dlg').close(); if (k !== 'live') { chrono = null; if (S.live && S.live.end) { S.live.rem = Math.max(1, Math.ceil((S.live.end - Date.now()) / 1000)); S.live.end = null; save(); } if (k !== 'scan' && k !== 'count') awake(false); }
+  cnt = null; app.innerHTML = V[k](r[1]); if (prevRoute === location.hash) scrollTo(0, y); else scrollTo(0, 0); prevRoute = location.hash; lastSec = -1; if (k === 'live') $('#toast').className = '';
   if (sy && $('.live.set section') && S.live.draft && S.live.draft.rpe) $('.live.set section').scrollTop = sy;
   if (k === 'scan') runScan();
+  if (k === 'count') document.querySelector('.count') ? runCount() : location.replace('#/live');
   if (k === 'meal') { FoodAI.load().catch(() => {}); Cam.open($('#vid'), 'environment', 1).then(ok => { if (ok && $('#shot')) { $('#shot').disabled = false; $('#torch').style.visibility = Cam.torch ? 'visible' : 'hidden'; } }).catch(e => camFail(e, 'mealfile')); }
   Fig.start(); sync();
 }
@@ -618,7 +697,7 @@ function render() {
 let synced = '';
 function sync() {
   if (!window.Native || !Native.session) return;
-  const L = S.live, on = L && location.hash.startsWith('#/live'), s = on && step(), key = on ? L.i + '|' + (L.end || 0) + '|' + S.lang : '';
+  const L = S.live, on = L && /^#\/(live|count)/.test(location.hash), s = on && step(), key = on ? L.i + '|' + (L.end || 0) + '|' + S.lang : '';
   if (key === synced) return; synced = key;
   if (!on) return Native.endSession();
   const nx = L.steps[L.i + 1], nm = x => !x ? t('Fin de la séance', 'End of session', 'Fin de la sesión') : x.k === 'set' ? tr(EX[L.blocks[x.b].ex].name) : x.warm != null ? tr(WARM[x.warm]) : x.move != null ? tr(HIIT[x.move][0]) : x.label === 'run' ? t('Effort soutenu', 'Hard effort', 'Esfuerzo sostenido') : t('Récupère', 'Recover', 'Recupera');
@@ -633,9 +712,9 @@ function remind() {
 }
 const coach = () => Fig.set(S.who, S.tone);
 addEventListener('hashchange', render);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { stopCam(); hush(); } else if (/^#\/(scan|meal)/.test(location.hash)) render(); else Fig.start(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { stopCam(); hush(); } else if (/^#\/(scan|meal|count)/.test(location.hash)) render(); else Fig.start(); });
 const theme = () => { document.documentElement.dataset.theme = S.theme || 'light'; };
 theme(); coach(); document.documentElement.lang = S.lang;
 if (!location.hash) history.replaceState(null, '', S.done ? '#/train' : '#/onb');
-render(); if (S.done) remind();
+render(); if (S.done) { remind(); setTimeout(checkUpdate, 1500); }
 document.fonts.load('800 40px Titre');
