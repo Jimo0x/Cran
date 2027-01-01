@@ -62,13 +62,16 @@ function curve(pts, f, dots) {
   const W = 320, H = 120, ys = pts.flatMap(p => dots ? [p.y, p.d] : [p.y]), lo = Math.min(...ys), hi = Math.max(...ys), k = hi - lo || 1, t0 = pts[0].t, t1 = pts[pts.length - 1].t, X = p => 10 + (t1 === t0 ? .5 : (p.t - t0) / (t1 - t0)) * (W - 20), Y = y => 26 + (1 - (y - lo) / k) * (H - 40), last = pts[pts.length - 1];
   return `<svg class="curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="${f(pts[0].y)} → ${f(last.y)}"><path class="base" d="M10 ${H - 6}H${W - 10}"/>${dots ? pts.map(p => `<circle class="raw" cx="${X(p).toFixed(1)}" cy="${Y(p.d).toFixed(1)}" r="2.5"/>`).join('') : ''}<path class="ln" d="M${pts.map(p => X(p).toFixed(1) + ' ' + Y(p.y).toFixed(1)).join('L')}"/><circle class="end" cx="${X(last).toFixed(1)}" cy="${Y(last.y).toFixed(1)}" r="5"/><text x="10" y="14">${f(pts[0].y)}</text><text x="${W - 10}" y="14" text-anchor="end" class="b">${f(last.y)}</text></svg>`;
 }
-/* L'assiette vue de dessus : chaque aliment prend sa part du poids */
-const TINT = { pate_mais: '#F1E2A4', akassa: '#F5EFDC', amiwo: '#D9622B', gari: '#EFD98D', igname: '#F6F0E2', manioc: '#F7F1DF', patate: '#E8833A', riz: '#F4F1EA', attieke: '#F0DFA0', spaghetti: '#EBC76A', couscous: '#E3BE6B', pain: '#C98A4B', avoine: '#DCC39A', mil: '#B59C86', pdt: '#F0D988', plantain: '#EBC65A', aloko: '#C97B2A', haricots: '#8C3B2E', lentilles: '#7D5B35', pois_chiches: '#DDB067', soja: '#F2EAD6', poulet: '#B8692F', boeuf: '#6E3427', porc: '#C98272', poisson: '#9FB0BE', poisson_frit: '#B9772F', sardines: '#8699A8', crevettes: '#F08A6C', oeuf: '#FFC83D', wagashi: '#D9483B', yaourt: '#FBFAF7', lait: '#FBFAF7', lait_soja: '#F3ECD9', arachides: '#B9783F', legumes: '#2F7D46', gombo: '#5E9C45', tomate: '#D8402F', crudites: '#E98A3D', haricots_verts: '#4B8F3F', banane: '#F4D35A', mangue: '#F6A02E', papaye: '#F0743A', ananas: '#F7CF45', orange: '#F58A1F', avocat: '#8DB255', sauce_arachide: '#A8622C', sauce_graine: '#C2431F' };
-function dish(items, cls = '') {
-  const a = Object.keys(items).filter(k => k !== 'huile').map(k => [k, items[k]]).sort((x, y) => y[1] - x[1]), tot = a.reduce((x, y) => x + y[1], 0) || 1; let ang = -Math.PI / 2 - .4;
-  const seg = a.map(([k, g]) => { const w = Math.max(.35, g / tot * Math.PI * 2 - .0001), A = ang; ang += g / tot * Math.PI * 2; const p = z => `${(50 + 31 * Math.cos(z)).toFixed(1)} ${(50 + 31 * Math.sin(z)).toFixed(1)}`; return a.length === 1 ? `<circle cx="50" cy="50" r="31" fill="${TINT[k] || '#D5B98A'}"/>` : `<path d="M50 50L${p(A)}A31 31 0 ${g / tot > .5 ? 1 : 0} 1 ${p(ang)}Z" fill="${TINT[k] || '#D5B98A'}"/>`; }).join('');
-  return `<svg class="dish ${cls}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" class="rim"/><circle cx="50" cy="50" r="37" class="well"/>${seg}</svg>`;
-}
+const dish = (items, cls) => Dish.draw(items, cls);
+/* ---------- l'entaille : le signe de Cran ---------- */
+// Le logo : un bloc entaillé, qui se lit C
+const mark = '<svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M0 0H48V11L23 24L48 37V48H0Z"/></svg>';
+/* Bord du bas coupé d'une entaille par séance faite */
+const notched = n => { const d = 15, p = ['0 0', '100% 0', '100% 100%']; for (let i = Math.min(n, 9) - 1; i >= 0; i--) { const x = 18 + i * 36; p.push(`${x + 28}px 100%`, `${x + 14}px calc(100% - ${d}px)`, `${x}px 100%`); } return `clip-path:polygon(${p.join(',')},0 100%)`; };
+const band = (kind, inner, n = 1) => `<section class="hero band ${kind}" style="${notched(n)}">${inner}</section>`;
+/* Le bâton : une encoche taillée par séance. slots : [type de séance, 'done' | 'now' | 'next'] */
+const baton = (slots, cls = '') => { const n = slots.length, g = 320 / n, h = Math.min(g * .4, 15); return `<svg class="baton ${cls}" viewBox="0 0 320 52" aria-hidden="true"><path class="stick" d="M0 14${slots.map(([, st], i) => { const x = g * (i + .5); return st === 'done' ? `H${(x - h).toFixed(1)}L${x.toFixed(1)} 40L${(x + h).toFixed(1)} 14` : ''; }).join('')}H320V52H0Z"/>${slots.map(([k, st], i) => { const x = g * (i + .5); return st === 'done' ? `<path class="k-${k}" d="M${(x - h + 3).toFixed(1)} 9L${x.toFixed(1)} 33L${(x + h - 3).toFixed(1)} 9Z"/>` : st === 'now' ? `<path class="here" d="M${(x - h).toFixed(1)} 14L${x.toFixed(1)} 40L${(x + h).toFixed(1)} 14"/>` : `<path class="tick" d="M${x.toFixed(1)} 14V24"/>`; }).join('')}</svg>`; };
+const crans = n => n + ' ' + (n > 1 ? t('crans', 'notches', 'muescas') : t('cran', 'notch', 'muesca'));
 const art = n => `<img class="art" src="art/${n}.svg" alt="">`;
 const voiceBtn = () => `<button data-a="voice" aria-pressed="${!!S.voice}" aria-label="${t('Voix', 'Voice', 'Voz')}"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z${S.voice ? 'M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11' : 'M17 9.5l5 5M22 9.5l-5 5'}"/></svg></button>`;
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
@@ -82,7 +85,7 @@ const head = (title, sub) => `<header class="top"><button class="back" data-a="b
 
 /* ---------- formulaires, partagés entre l'accueil et le profil ---------- */
 const F = {
-  lang: () => `<h1 class="big">${S.done ? t('Langue et affichage', 'Language and display', 'Idioma y pantalla') : t('Bienvenue dans Cran', 'Welcome to Cran', 'Te damos la bienvenida a Cran')}</h1>${S.done ? '' : `<p class="lead">${t('Ton entraînement, ta posture et tes repas. Sans compte : tout reste sur ton téléphone.', 'Your training, posture and meals. No account: everything stays on your phone.', 'Tu entrenamiento, postura y comidas. Sin cuenta: todo queda en tu teléfono.')}</p>`}
+  lang: () => `${S.done ? '' : `<div class="logo">${mark}<b>cran</b></div>`}<h1 class="big">${S.done ? t('Langue et affichage', 'Language and display', 'Idioma y pantalla') : t('Bienvenue dans Cran', 'Welcome to Cran', 'Te damos la bienvenida a Cran')}</h1>${S.done ? '' : `<p class="lead">${t('Une séance faite, un cran taillé. Entraînement, posture et repas. Sans compte : tout reste sur ton téléphone.', 'One session done, one notch cut. Training, posture and meals. No account: everything stays on your phone.', 'Una sesión hecha, una muesca más. Entrenamiento, postura y comidas. Sin cuenta: todo queda en tu teléfono.')}</p>`}
     ${chips('lang', [['fr', 'Français'], ['en', 'English'], ['es', 'Español']], S.lang)}
     <h2>${t('Affichage', 'Display', 'Pantalla')}</h2><div class="themes">${[['light', t('Clair', 'Light', 'Claro')], ['dark', t('Sombre', 'Dark', 'Oscuro')]].map(([v, l]) => `<button data-a="set" data-k="theme" data-v="${v}" aria-pressed="${S.theme === v}"><i class="mini ${v}"><i></i><i></i><i></i></i>${l}</button>`).join('')}</div>
     ${S.done ? '' : F.who()}
@@ -124,10 +127,9 @@ const F = {
 let cust = { name: '', pat: 'squat', eq: 'body', unit: 'r' }, calOff = 0, libF = 'squat';
 const ONB = ['lang', 'health', 'scan', 'body', 'goals', 'setup'];
 
-/* Élément signature : la semaine est une barre chargée, un disque par séance */
 function weekBar(done) {
   const w = Engine.week(S.p);
-  return `<div class="bar" aria-hidden="true"><i class="shaft"></i>${w.map((k, i) => `<i class="plate ${k} ${done >= 0 && i > done ? 'off' : ''} ${i === done ? 'now' : ''}"></i>`).join('')}<i class="collar"></i></div>
+  return `<div class="week">${baton(w.map((k, i) => [k, done < 0 || i < done ? 'done' : i === done ? 'now' : 'next']))}</div>
   <ol class="legend">${w.map((k, i) => `${w.indexOf(k) === i ? `<li ${k === w[done] ? 'class="now"' : ''}><i class="dot ${k}"></i>${tr(KIND[k])}</li>` : ''}`).join('')}</ol>`;
 }
 /* Disques à mettre de chaque côté de la barre */
@@ -178,7 +180,7 @@ V.train = () => {
   const s = today(), i = s.idx, H = S.st.hist || [], last = H.slice(-1)[0], tired = last && Date.now() - last.t < 18 * 36e5 && !S.live, sk = Engine.streak(H, Date.now());
   const segs = s.segs.filter(x => x.ph === 'work'); shown = s.blocks;
   const sub = s.kind === 'aero' ? `${segs.length} × ${num(segs[0].sec / 60)} min` : s.kind === 'hiit' ? `${segs.length} × ${segs[0].sec} s` : t(`${s.blocks.length} exercices`, `${s.blocks.length} exercises`, `${s.blocks.length} ejercicios`);
-  return `<main class="home"><section class="hero ${s.kind}">${fig(heroFig(s), '', `data-look="${s.kind}"`)}<div><p>${t('Semaine', 'Week', 'Semana')} ${s.week}, ${t('séance', 'session', 'sesión')} ${i + 1} ${t('sur', 'of', 'de')} ${S.p.days}</p><h1>${tr(KIND[s.kind])}</h1><p>${s.minutes} min, ${sub}${s.deload ? ', ' + t('semaine légère', 'light week', 'semana ligera') : ''}</p></div>
+  return `<main class="home"><section class="hero ${s.kind}" style="${notched(i)}">${mark}${fig(heroFig(s), '', `data-look="${s.kind}"`)}<div><p>${t('Semaine', 'Week', 'Semana')} ${s.week}, ${t('séance', 'session', 'sesión')} ${i + 1} ${t('sur', 'of', 'de')} ${S.p.days}</p><h1>${tr(KIND[s.kind])}</h1><p>${s.minutes} min, ${sub}${s.deload ? ', ' + t('semaine légère', 'light week', 'semana ligera') : ''}</p></div>
   ${S.live ? `<button class="btn go" data-a="go" data-v="live">${t('Reprendre la séance', 'Resume session', 'Reanudar la sesión')}</button>` : `<button class="btn go" data-a="start">${t('Commencer', 'Start', 'Empezar')}</button>`}</section>
   ${S.live ? `<button class="btn ghost" data-a="drop">${t('Abandonner cette séance', 'Discard this session', 'Descartar esta sesión')}</button>` : ''}
   ${S.live ? '' : updBar()}
@@ -191,15 +193,18 @@ V.train = () => {
 const sheet = h => { const d = $('#dlg'); d.innerHTML = h; if (!d.open) d.showModal(); d.scrollTop = 0; Fig.start(); };
 function info(n) {
   const b = shown[n], e = EX[b.ex], o = Engine.options(S.p, S.st, b.ex);
-  sheet(`<div class="stage">${fig(b.ex)}</div><h2>${tr(e.name)}</h2><p class="tgt">${target(b)}</p><p class="fine cap">${spare(b)}, ${t('repos', 'rest', 'descanso')} ${mmss(b.rest)}</p><p>${tr(e.cue)}</p>${b.warm ? `<p class="fine">${t('Échauffement', 'Warm-up', 'Calentamiento')} : ${b.warm.map(w => `${w.reps} × ${wt(w.load)}`).join(', ')}</p>` : ''}${muscles(e)}
+  sheet(`${pair(e)}<h2>${tr(e.name)}</h2><p class="tgt">${target(b)}</p><p class="fine cap">${spare(b)}, ${t('repos', 'rest', 'descanso')} ${mmss(b.rest)}</p><p>${tr(e.cue)}</p>${errTxt(e)}${b.warm ? `<p class="fine">${t('Échauffement', 'Warm-up', 'Calentamiento')} : ${b.warm.map(w => `${w.reps} × ${wt(w.load)}`).join(', ')}</p>` : ''}${muscles(e)}
   <h3>${t('Remplacer par', 'Swap for', 'Cambiar por')}</h3><div class="swap">${o.map(x => `<button data-a="swap" data-v="${x.id}" data-k="${b.orig}">${fig(x.id, 'th', 'data-still')}<span>${tr(x.name)}</span></button>`).join('')}<button data-a="newex" data-v="${e.pat}"><i class="plus">+</i><span>${t('Créer le mien', 'Create my own', 'Crear el mío')}</span></button></div><button class="btn" data-a="askNo">${t('Fermer', 'Close', 'Cerrar')}</button>`);
 }
+/* Le bon geste à côté de l'erreur la plus courante */
+const pair = e => { const r = ERR[e.id], k = r && Fig.bad(e.id, r.kind); return k ? `<div class="pair"><figure>${fig(e.id)}<figcaption class="ok">${t('Bon geste', 'Good form', 'Bien hecho')}</figcaption></figure><figure><canvas class="fig" data-fig="${k}" aria-hidden="true"></canvas><figcaption class="no">${t('À éviter', 'Avoid', 'A evitar')}</figcaption></figure></div>` : `<div class="stage">${fig(e.id)}</div>`; };
+const errTxt = e => ERR[e.id] ? `<p class="errt">${tr(ERR[e.id].x)}</p>` : '';
 const muscles = e => { const [a, b] = musc(e); return `<div class="mus">${bodyMap(exMap(e))}<dl><dt>${t('Surtout', 'Mainly', 'Sobre todo')}</dt><dd>${a.map(m => tr(MNAME[m])).join(', ')}</dd>${b.length ? `<dt>${t('Aussi', 'Also', 'También')}</dt><dd>${b.map(m => tr(MNAME[m])).join(', ')}</dd>` : ''}</dl></div>`; };
 /* Fiche d'un exercice, depuis la bibliothèque ou les progrès */
 function exo(id) {
   const e = EX[id]; if (!e) return; const log = ((S.st.log || {})[id] || []).filter(x => x.sets.length), best = (S.st.best || {})[id], off = (S.st.banned || {})[id], f = v => e.inc ? wt(Math.round(v * 2) / 2) : num(v, 0) + (e.unit === 's' ? ' s' : '');
   const pts = log.slice(-20).map(x => ({ t: x.t, y: Math.max(...x.sets.map(s => Engine.score(e, s))) }));
-  sheet(`<div class="stage">${fig(id)}</div><h2>${tr(e.name)}</h2><p>${tr(e.cue)}</p>
+  sheet(`${pair(e)}<h2>${tr(e.name)}</h2><p>${tr(e.cue)}</p>${errTxt(e)}
   ${best ? `<p class="tgt">${t('Record', 'Record', 'Récord')} : ${best.reps}${e.unit === 's' ? ' s' : ''}${best.load ? ' × ' + wt(best.load) : e.unit === 's' ? '' : ' ' + t('répétitions', 'reps', 'repeticiones')}</p>` : ''}
   ${pts.length > 1 ? `<h3>${e.inc ? t('Charge maximale estimée', 'Estimated one-rep max', 'Carga máxima estimada') : t('Meilleure série', 'Best set', 'Mejor serie')}</h3>${curve(pts, f)}` : ''}
   ${log.length ? `<div class="hist">${log.slice(-4).reverse().map(x => `<div><span>${new Date(x.t).toLocaleDateString(S.lang, { day: 'numeric', month: 'short' })}</span><b>${x.sets.map(s => s.reps + (s.load ? ' × ' + wt(s.load) : '')).join(', ')}</b></div>`).join('')}</div>` : ''}${muscles(e)}
@@ -249,6 +254,8 @@ function finish() {
   if (any) { const prs = Engine.commit(S.p, S.st, L); S.recap = { prs, kind: L.kind, blocks: L.blocks.filter(b => b.done.length).map(b => ({ ex: b.ex, done: b.done })), ...S.st.hist[S.st.hist.length - 1] }; }
   S.live = null; save(); sync(); remind(); beep(1300, .6); location.replace('#/' + (any ? 'recap' : 'train'));
 }
+/* Bilan de technique après une série filmée */
+const formTxt = f => t(`${f.ok} sur ${f.n} bien faites.`, `${f.ok} of ${f.n} done well.`, `${f.ok} de ${f.n} bien hechas.`) + (f.k && TIPS[f.k] ? ' ' + t('À travailler', 'Work on', 'A mejorar') + ' : ' + tr(TIPS[f.k]).toLowerCase() + '.' : '');
 const camIco = '<svg viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4v12H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z"/></svg>';
 V.live = () => {
   const L = S.live; if (!L) return V.train(); awake(true);
@@ -264,7 +271,7 @@ V.live = () => {
   if (!L.draft) L.draft = { reps: prev && prev.reps < b.reps && e.unit !== 's' ? prev.reps : b.reps, load: e.inc ? (prev ? prev.load : b.load || (e.eq === 'bb' ? (S.imperial ? 45 * LB : 20) : e.inc * 2)) : 0, rpe: 0 };
   if (s.up) return `<div class="live set warmup">${bar}<section><p class="ph">${t('Échauffement', 'Warm-up', 'Calentamiento')} ${s.n + 1} ${t('sur', 'of', 'de')} ${b.warm.length}</p><h1>${tr(e.name)}</h1><div class="stage">${fig(e.id)}</div><p class="bigset">${s.up.reps} × ${wt(s.up.load)}</p>${e.eq === 'bb' ? plates(s.up.load) : ''}<p class="fine">${t('Léger et propre. Ces séries ne comptent pas.', 'Light and clean. These sets don\'t count.', 'Ligero y limpio. Estas series no cuentan.')}</p></section><footer><button class="btn act" data-a="skip">${t('C\'est fait', 'Done', 'Hecho')}</button></footer></div>`;
   const d = L.draft;
-  return `<div class="live set">${bar}<section><div class="phr"><p class="ph">${t('Série', 'Set', 'Serie')} ${s.n + 1} ${t('sur', 'of', 'de')} ${b.sets}</p>${COUNT[e.id] ? `<button class="cambtn" data-a="go" data-v="count">${camIco}${t('Compter', 'Count', 'Contar')}</button>` : ''}</div><h1>${tr(e.name)}</h1><button class="stage" data-a="cue" aria-expanded="${!!S.live.cue}">${fig(e.id)}<span>${S.live.cue ? tr(e.cue) : t('Voir la consigne', 'Show the cue', 'Ver la indicación')}</span></button>
+  return `<div class="live set">${bar}<section><div class="phr"><p class="ph">${t('Série', 'Set', 'Serie')} ${s.n + 1} ${t('sur', 'of', 'de')} ${b.sets}</p>${COUNT[e.id] ? `<button class="cambtn" data-a="go" data-v="count">${camIco}${FORM[e.id] ? t('Compter et corriger', 'Count and coach', 'Contar y corregir') : t('Compter', 'Count', 'Contar')}</button>` : ''}</div><h1>${tr(e.name)}</h1><button class="stage" data-a="cue" aria-expanded="${!!S.live.cue}">${fig(e.id)}<span>${d.form ? formTxt(d.form) : S.live.cue ? tr(e.cue) : t('Voir la consigne', 'Show the cue', 'Ver la indicación')}</span></button>
     <div class="two"><div class="stp"><span>${e.unit === 's' ? t('Secondes', 'Seconds', 'Segundos') : t('Répétitions', 'Reps', 'Repeticiones')}</span><div><button data-a="reps" data-v="${e.unit === 's' ? -5 : -1}" aria-label="−">−</button><output id="reps">${d.reps}</output><button data-a="reps" data-v="${e.unit === 's' ? 5 : 1}" aria-label="+">+</button></div></div>
     ${e.inc ? `<div class="stp"><span>${t('Charge', 'Load', 'Carga')}</span><div><button data-a="load" data-v="-1" aria-label="−">−</button><output>${wt(d.load)}</output><button data-a="load" data-v="1" aria-label="+">+</button></div></div>` : ''}</div>
     ${e.eq === 'bb' ? plates(d.load) : ''}
@@ -274,11 +281,43 @@ V.live = () => {
     <footer><button class="btn act" data-a="log" ${d.rpe ? '' : 'disabled'}>${t('Valider la série', 'Log set', 'Registrar serie')}</button></footer></div>`;
 };
 V.recap = () => { const r = S.recap; if (!r) return V.train();
-  return `<main>${art('fini')}<h1 class="big">${t('Séance terminée', 'Session done', 'Sesión terminada')}</h1><p class="lead">${tr(KIND[r.kind])}, ${r.min} min${r.vol ? `, ${wt(r.vol)} ${t('soulevés', 'lifted', 'levantados')}` : ''}</p>
+  const H = S.st.hist || [], n = S.st.count || H.length;
+  return `<main>${band(r.kind, `<div><p>${tr(KIND[r.kind])}, ${r.min} min${r.vol ? `, ${wt(r.vol)} ${t('soulevés', 'lifted', 'levantados')}` : ''}</p><h1>${t('Un cran de plus', 'One more notch', 'Una muesca más')}</h1></div>${baton(H.slice(-10).map(h => [h.kind, 'done']), 'on last')}`, 0)}
+  <p class="sum one"><b>${n}</b>${t(n > 1 ? 'crans taillés dans ton bâton' : 'cran taillé dans ton bâton', n > 1 ? 'notches on your stick' : 'notch on your stick', n > 1 ? 'muescas en tu bastón' : 'muesca en tu bastón')}</p>
+  <button class="btn act" data-a="sharecard">${t('Partager en image', 'Share as picture', 'Compartir en imagen')}</button>
   ${r.prs && r.prs.length ? `<div class="prs"><h2>${t(r.prs.length > 1 ? 'Nouveaux records' : 'Nouveau record', r.prs.length > 1 ? 'New records' : 'New record', r.prs.length > 1 ? 'Nuevos récords' : 'Nuevo récord')}</h2>${r.prs.map(x => EX[x.ex] ? `<p><strong>${tr(EX[x.ex].name)}</strong><b>${x.reps}${EX[x.ex].unit === 's' ? ' s' : ''}${x.load ? ' × ' + wt(x.load) : ''}</b></p>` : '').join('')}</div>` : ''}
-  <div class="list plan">${r.blocks.filter(b => EX[b.ex]).map(b => `<div class="item"><strong>${tr(EX[b.ex].name)}</strong><b>${b.done.map(s => s.reps + (s.load ? ' × ' + wt(s.load) : '')).join(', ')}</b></div>`).join('')}</div>
+  <h2>${t('Tes séries', 'Your sets', 'Tus series')}</h2><div class="list plan">${r.blocks.filter(b => EX[b.ex]).map(b => `<div class="item"><strong>${tr(EX[b.ex].name)}</strong><b>${b.done.map(s => s.reps + (s.load ? ' × ' + wt(s.load) : '')).join(', ')}</b></div>`).join('')}</div>
   <h2>${t('La prochaine fois', 'Next time', 'La próxima vez')}</h2><p>${t('Tes cibles sont recalculées à partir de ces séries. Bois, mange des protéines et dors.', 'Your targets are recalculated from these sets. Drink, eat protein and sleep.', 'Tus objetivos se recalculan con estas series. Bebe, come proteína y duerme.')}</p>
   <button class="btn" data-a="tab" data-v="train">${t('Retour au programme', 'Back to program', 'Volver al programa')}</button></main>`; };
+
+/* ---------- image à partager ---------- */
+/* Dessinée sur le téléphone. Elle ne contient ni poids du corps, ni mesures, ni photo. */
+async function cardImage(r) {
+  await document.fonts.load('80px Titre'); await document.fonts.load('600 40px Texte');
+  const c = document.createElement('canvas'), g = c.getContext('2d'), W = c.width = 1080, H = c.height = 1350, K = { str: '#B92A44', hyp: '#3B3FC4', pow: '#FFB020', aero: '#0E7C66', hiit: '#23255C', reh: '#A9C8F2' }, lightBg = r.kind === 'pow' || r.kind === 'reh', fg = lightBg ? '#1A1B3A' : '#FFFFFF', hist = (S.st.hist || []).slice(-10), n = S.st.count || hist.length;
+  g.fillStyle = K[r.kind]; g.fillRect(0, 0, W, H);
+  const poly = (p, col) => { g.fillStyle = col; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); }, k = 1.7;
+  poly([[0, 0], [48, 0], [48, 11], [23, 24], [48, 37], [48, 48], [0, 48]].map(([x, y]) => [80 + x * k, 76 + y * k]), lightBg ? '#1A1B3A' : '#FF8A1F');
+  g.fillStyle = fg; g.textBaseline = 'alphabetic'; g.font = '92px Titre'; g.fillText('cran', 184, 152);
+  const f = document.createElement('canvas'); f.width = 560; f.height = 540; const ex = r.blocks[0] && Fig.has(r.blocks[0].ex) ? r.blocks[0].ex : r.kind === 'aero' ? 'run' : 'h3'; Fig.draw(f, ex, (Fig.M[ex].d || 2) * .5, Fig.look(r.kind)); g.drawImage(f, 470, 130, 560, 540);
+  const fit = (txt, max, size) => { g.font = size + 'px Titre'; while (g.measureText(txt).width > max && size > 40) g.font = (size -= 4) + 'px Titre'; return size; };
+  g.fillStyle = fg; fit(t('Un cran de plus', 'One more notch', 'Una muesca más'), 920, 168); g.fillText(t('Un cran de plus', 'One more notch', 'Una muesca más'), 76, 800);
+  g.font = '600 44px Texte'; const wrap = (txt, y) => { let l = ''; txt.split(' ').forEach(w => { if (g.measureText(l + w).width > 920) { g.fillText(l, 80, y); y += 58; l = ''; } l += w + ' '; }); g.fillText(l, 80, y); return y + 58; };
+  let y = wrap(`${tr(KIND[r.kind])}, ${r.min} min${r.vol ? `, ${wt(r.vol).replace(/\u00a0/g, ' ')} ${t('soulevés', 'lifted', 'levantados')}` : ''}`, 876);
+  const pr = (r.prs || []).find(x => EX[x.ex]); if (pr) { const txt = `${t('Record', 'Record', 'Récord')} : ${tr(EX[pr.ex].name)}, ${pr.reps}${EX[pr.ex].unit === 's' ? ' s' : ''}${pr.load ? ' × ' + wt(pr.load) : ''}`; g.fillStyle = lightBg ? '#1A1B3A' : '#FF8A1F'; wrap(txt, y); g.fillStyle = fg; }
+  // le bâton
+  const X = 80, w = 920 / 10, Y = 1110, pts = [[X, Y]]; for (let i = 0; i < 10; i++) { const x = X + w * (i + .5); if (i < hist.length) pts.push([x - 34, Y], [x, Y + 70], [x + 34, Y]); } pts.push([1000, Y], [1000, Y + 110], [X, Y + 110]); poly(pts, lightBg ? '#1A1B3A' : '#FFFFFF');
+  hist.forEach((h, i) => { const x = X + w * (i + .5); poly([[x - 24, Y - 14], [x, Y + 40], [x + 24, Y - 14]], h.kind === r.kind ? '#FF8A1F' : K[h.kind]); });
+  g.fillStyle = fg; g.font = '600 40px Texte'; g.fillText(crans(n) + ' ' + t('sur mon bâton', 'on my stick', 'en mi bastón'), 80, 1290);
+  return c;
+}
+async function shareCard() {
+  const r = S.recap; if (!r) return; try {
+    const c = await cardImage(r), txt = t('Un cran de plus avec Cran.', 'One more notch with Cran.', 'Una muesca más con Cran.');
+    if (window.Native && Native.shareImage) return Native.shareImage(c.toDataURL('image/png').split(',')[1], txt);
+    const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'cran.png'; a.click();
+  } catch (e) { toast(t('L\'image n\'a pas pu être créée.', 'The picture could not be created.', 'No se pudo crear la imagen.')); }
+}
 
 /* ---------- posture ---------- */
 let pose = null, scan = null, facing = 'user';
@@ -397,9 +436,9 @@ V.count = () => { const L = S.live, s = L && step(), b = s && s.k === 'set' && !
   <p id="hint" role="status">${tr(HINT.load)}</p>
   <footer><p class="num"><b id="n">${kept && kept.i === L.i ? kept.n : 0}</b><span>${t('objectif', 'target', 'objetivo')} ${b.reps}</span></p><span>${t('Pose le téléphone à 2 ou 3 mètres, tout le corps visible. De profil, c\'est plus précis.', 'Put the phone 2 to 3 metres away with your whole body visible. Side-on is more accurate.', 'Pon el teléfono a 2 o 3 metros, con todo el cuerpo visible. De perfil es más preciso.')}</span><button class="btn act" data-a="endcount">${t('Terminer la série', 'End the set', 'Terminar la serie')}</button></footer></div>`; };
 async function runCount() {
-  const L = S.live, b = L.blocks[step().b], rc = new RepCounter(b.ex), me = cnt = { rc }; let msg = '', bad = 0, n = 0, ms = 0, lum = 128; awake(true);
-  if (!kept || kept.i !== L.i) kept = { i: L.i, n: 0 }; rc.n = kept.n;
-  const hint = k => { const e = $('#hint'); if (!e || msg === k) return; msg = k; e.textContent = tr(CHINT[k]); e.dataset.s = k === 'ready' || k === 'goal' ? 'ok' : ''; if (k !== 'load') say(tr(CHINT[k]), k === 'ready'); };
+  const L = S.live, b = L.blocks[step().b], rc = new RepCounter(b.ex), me = cnt = { rc }; let msg = '', bad = 0, n = 0, ms = 0, lum = 128, tipAt = 0; awake(true);
+  if (!kept || kept.i !== L.i) kept = { i: L.i, n: 0, ok: 0, f: {} }; rc.n = kept.n;
+  const hint = (k, mute) => { const e = $('#hint'); if (!e || msg === k) return; msg = k; e.textContent = tr(CHINT[k] || TIPS[k]); e.dataset.s = k === 'ready' || k === 'goal' ? 'ok' : ''; if (mute) return; if (k !== 'load') say(tr(CHINT[k]), k === 'ready'); };
   const model = getPose().then(() => 1, () => 0); let cam = false;
   try { cam = await Cam.open($('#vid'), facing); if (!cam) return; } catch (e) { if (cnt === me) { camFail(e, 'posefile'); const f = document.querySelector('.fail label'); if (f) f.remove(); } return; }
   if (!await model) { if (cnt === me) $('#hint').textContent = t('Le comptage ne démarre pas. Mets à jour « Android System WebView » dans le Play Store, puis réessaie.', 'Counting won\'t start. Update “Android System WebView” in the Play Store, then try again.', 'El conteo no arranca. Actualiza «Android System WebView» en Play Store.'); return; }
@@ -411,7 +450,7 @@ async function runCount() {
     let lm = null; try { lm = await detect(c, w, h); bad = 0; } catch (e) { if (++bad > 5) { try { pose.close(); } catch (x) {} pose = null; bad = 0; try { await getPose(); } catch (x) {} } }
     if (cnt !== me) break; if (++n > 3 && n < 14) ms += performance.now() - t0; if (n === 14 && ms / 10 > 130 && !S.lite) { S.lite = true; save(); pose.setOptions({ modelComplexity: 0 }); }
     draw(lm); const was = rc.ready, now = performance.now(), rep = rc.feed(now, lm, lm && pose.last.poseWorldLandmarks);
-    if (rep) { kept.n = rc.n; const o = $('#n'); if (o) { o.textContent = rc.n; o.classList.remove('pop'); void o.offsetWidth; o.classList.add('pop'); } beep(990, .08); if (rc.n === b.reps) { buzz(300); hint('goal'); say(rc.n + '. ' + tr(CHINT.goal), 1); } else say(String(rc.n), 1); }
+    if (rep) { kept.n = rc.n; rc.bad.length ? rc.bad.forEach(x => kept.f[x] = (kept.f[x] || 0) + 1) : kept.ok++; const o = $('#n'); if (o) { o.textContent = rc.n; o.classList.remove('pop'); void o.offsetWidth; o.classList.add('pop'); } beep(990, .08); if (rc.n === b.reps) { buzz(300); hint('goal', 1); say(rc.n + '. ' + tr(CHINT.goal), 1); } else if (rc.tip) { hint(rc.tip, 1); tipAt = rc.n; say(rc.n + '. ' + tr(TIPS[rc.tip]), 1); } else { say(String(rc.n), 1); if (tipAt && rc.n - tipAt >= 2) { tipAt = 0; hint('ready', 1); } } }
     else if (rc.ready && !was) { beep(1200, .3); hint('ready'); document.querySelector('.count').classList.add('on'); }
     else if (!rc.ready) hint(lum < 30 ? 'dark' : rc.why || 'still');
     // série finie : la personne s'est relevée, ou ne bouge plus depuis 12 secondes
@@ -419,7 +458,7 @@ async function runCount() {
     await new Promise(r => setTimeout(r, 8));
   }
 }
-function endCount() { const L = S.live, n = kept && kept.i === L.i ? kept.n : 0; if (n && L.draft) { L.draft.reps = n; save(); say(n + ' ' + t(n > 1 ? 'répétitions' : 'répétition', n > 1 ? 'reps' : 'rep', n > 1 ? 'repeticiones' : 'repetición'), 1); buzz(200); } kept = null; cnt = null; back('live'); }
+function endCount() { const L = S.live, n = kept && kept.i === L.i ? kept.n : 0; if (n && L.draft) { L.draft.reps = n; if (FORM[L.blocks[step().b].ex]) L.draft.form = { n, ok: kept.ok, k: Object.keys(kept.f).sort((a, b) => kept.f[b] - kept.f[a])[0] }; save(); say(n + ' ' + t(n > 1 ? 'répétitions' : 'répétition', n > 1 ? 'reps' : 'rep', n > 1 ? 'repeticiones' : 'repetición'), 1); buzz(200); } kept = null; cnt = null; back('live'); }
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
 function draw(lm) { const c = $('#ov'), v = $('#vid'); if (!c || !v) return; c.width = lm ? lm.W : v.videoWidth; c.height = lm ? lm.H : v.videoHeight; if (!lm) return; const g = c.getContext('2d'); g.lineWidth = c.width / 130; g.strokeStyle = '#FF8A1F'; g.lineCap = 'round'; BONES.forEach(([a, b]) => { if (lm[a].v > .4 && lm[b].v > .4) { g.beginPath(); g.moveTo(lm[a].x, lm[a].y); g.lineTo(lm[b].x, lm[b].y); g.stroke(); } }); }
 const side = s => s === 'l' ? t('gauche', 'left', 'izquierdo') : t('droit', 'right', 'derecho');
@@ -454,14 +493,26 @@ const fromDb = (id, g) => { const f = FOOD[id]; return { id, n: tr(f[0]), g, k: 
 let draft = null, photo = null, planDay = (new Date().getDay() + 6) % 7;
 const meter = (l, v, m, c) => `<div class="mt"><span>${l}</span><b>${num(v, 0)} / ${num(m, 0)} g</b><i><i class="${c}" style="width:${Math.min(100, 100 * v / m)}%"></i></i></div>`;
 V.food = () => { const N = Engine.needs(S.p), td = S.meals.filter(m => dayKey(m.t) === dayKey(Date.now())), s = sum(td.flatMap(m => m.items));
-  return `<main><header class="brand"><b>${t('Repas', 'Meals', 'Comidas')}</b><span>${t('Aujourd\'hui', 'Today', 'Hoy')}</span></header>${td.length ? '' : art('repas')}
-  <h1 class="big">${num(s.kcal, 0)} <small>/ ${num(N.kcal, 0)} kcal</small></h1>
+  const eaten = asDish(td.flatMap(m => m.items)), show = td.length ? eaten : { amiwo: 250, poulet: 90, tomate: 40, gombo: 30 };
+  return `<main>${band('aero', `<div class="duo"><div><p>${t('Mangé aujourd\'hui', 'Eaten today', 'Comido hoy')}</p><h1>${num(s.kcal, 0)}</h1><p>${t('sur', 'of', 'de')} ${num(N.kcal, 0)} kcal</p></div>${dish(show, 'huge')}</div>`, td.length)}
   <div class="meters">${meter(t('Protéines', 'Protein', 'Proteínas'), s.p, N.prot, 'red')}${meter(t('Glucides', 'Carbs', 'Hidratos'), s.c, N.carb, 'yel')}${meter(t('Lipides', 'Fat', 'Grasas'), s.f, N.fat, 'blu')}</div>
   ${N.fixk ? `<p class="fine">${t('Cible ajustée de', 'Target adjusted by', 'Objetivo ajustado en')} ${N.fixk > 0 ? '+' : '−'}${Math.abs(N.fixk)} kcal ${t('selon l\'évolution de ton poids.', 'from your weight trend.', 'según la evolución de tu peso.')}</p>` : ''}${N.missing.length ? `<p class="note">${t('Repère approximatif, calculé sur un profil moyen.', 'Rough guide, based on an average profile.', 'Referencia aproximada, según un perfil medio.')} <button class="link" data-a="go" data-v="edit/body">${t('Ajouter mes mesures', 'Add my measurements', 'Añadir mis medidas')}</button></p>` : ''}
   <button class="btn act" data-a="go" data-v="meal">${t('Scanner un plat', 'Scan a meal', 'Escanear un plato')}</button><button class="btn ghost" data-a="manual">${t('Ajouter sans photo', 'Add without a photo', 'Añadir sin foto')}</button>
+  ${usualBox()}
   ${td.length ? `<div class="list plan">${td.map(m => `<div class="item">${dish(asDish(m.items))}<div><strong>${esc(m.items.map(i => i.n).join(', '))}</strong><span>${new Date(m.t).toLocaleTimeString(S.lang, { hour: '2-digit', minute: '2-digit' })}</span></div><b>${num(sum(m.items).kcal, 0)} kcal</b><button class="x" data-a="delmeal" data-v="${m.t}" aria-label="${t('Supprimer', 'Delete', 'Eliminar')}">×</button></div>`).join('')}</div>` : ''}
   <h2>${t('Plan de la semaine', 'Weekly plan', 'Plan semanal')}</h2>${S.plan ? planView() : `<p>${t('Sept jours de repas selon tes calories, tes restrictions et les aliments que tu scannes souvent.', 'Seven days of meals based on your calories, restrictions and foods you often scan.', 'Siete días de comidas según tus calorías, restricciones y alimentos habituales.')}</p><button class="btn" data-a="mkplan">${t('Créer mon plan de repas', 'Create my meal plan', 'Crear mi plan de comidas')}</button>`}</main>${tabs('food')}`; };
 const asDish = its => its.reduce((a, i) => { a[i.id || 'x' + i.n] = (a[i.id || 'x' + i.n] || 0) + i.g; return a; }, {});
+/* Plats habituels : ceux que tu as gardés, puis ceux que tu manges le plus souvent */
+const sig = its => its.map(i => i.id || 'x' + i.n).sort().join('+');
+function usual() {
+  const m = {}; (S.meals || []).forEach(x => { const k = sig(x.items); m[k] = m[k] || { n: 0, items: x.items }; m[k].n++; m[k].items = x.items; m[k].t = x.t; });
+  const fav = (S.fav || []).map(its => ({ items: its, fav: 1 })), ks = new Set(fav.map(x => sig(x.items)));
+  return [...fav, ...Object.keys(m).filter(k => m[k].n > 1 && !ks.has(k)).map(k => m[k]).sort((a, b) => b.n - a.n || b.t - a.t)].slice(0, 8);
+}
+const iName = i => i.id && FOOD[i.id] ? tr(FOOD[i.id][0]) : i.n;
+const usualBox = () => { const u = usual(); return u.length ? `<h2>${t('Tes plats habituels', 'Your usual dishes', 'Tus platos habituales')}</h2><div class="scrollx dishes">${u.map((x, i) => `<button data-a="usual" data-v="${i}">${dish(asDish(x.items))}<strong>${esc(x.items.slice(0, 3).map(iName).join(', '))}</strong><span>${num(sum(x.items).kcal, 0)} kcal</span></button>`).join('')}</div>` : ''; };
+/* Quantité en mesures de cuisine : « 1,5 boule » */
+const part = i => { const u = Dish.unit(i.id || 'x' + i.n), q = i.g / u[3], r = Math.round(q * 2) / 2, k = { fr: 0, en: 1, es: 2 }[S.lang]; return (Math.abs(q - r) < .06 ? '' : '≈ ') + num(r || .5, 1) + ' ' + u[k][r > 1 && (S.lang !== 'fr' || r >= 2) ? 1 : 0]; };
 const SLOT = { b: ['Matin', 'Morning', 'Mañana'], m: ['Repas', 'Meal', 'Comida'], s: ['Collation', 'Snack', 'Merienda'] };
 function planView() {
   const D = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(S.lang, { weekday: 'short' }).replace('.', '')), day = S.plan[planDay] || [];
@@ -507,8 +558,9 @@ const results = () => found().map(id => `<button class="res" data-a="addfood" da
 V.compose = () => { if (!draft) return V.food(); const s = sum(draft.items), m = { wait: t('Analyse du plat en cours…', 'Analysing your plate…', 'Analizando el plato…'), ok: t('Estimation à partir de la photo. Corrige les quantités si besoin.', 'Estimated from the photo. Fix the amounts if needed.', 'Estimación a partir de la foto. Corrige las cantidades.'), none: t('Aucun aliment reconnu. Ajoute-les ci-dessous.', 'No food recognised. Add it below.', 'Ningún alimento reconocido. Añádelo abajo.'), key: t('Clé API refusée. Vérifie-la dans Profil.', 'API key rejected. Check it in Profile.', 'Clave API rechazada. Revísala en Perfil.'), busy: t('Service saturé ou limite atteinte. Réessaie dans un moment.', 'Service busy or limit reached. Try again shortly.', 'Servicio saturado o límite alcanzado. Inténtalo luego.'), refused: t('Le service a refusé la demande. Vérifie le crédit de ton compte API.', 'The service rejected the request. Check your API account credit.', 'El servicio rechazó la solicitud. Revisa el crédito de tu cuenta API.'), net: t('Pas de réponse. Vérifie ta connexion.', 'No answer. Check your connection.', 'Sin respuesta. Revisa tu conexión.'), local: t('Touche ce qu\'il y a dans ton assiette, puis ajuste les grammes.', 'Tap what is on your plate, then adjust the grams.', 'Toca lo que hay en tu plato y ajusta los gramos.'), fail: t('La reconnaissance ne démarre pas sur ce téléphone. Choisis les aliments ci-dessous.', 'Recognition won\'t start on this phone. Pick the foods below.', 'El reconocimiento no arranca en este teléfono. Elige los alimentos abajo.') }[draft.ai];
   return `<main>${head(t('Ton plat', 'Your meal', 'Tu plato'))}${photo ? `<img class="ph" src="${photo}" alt="">` : ''}${m ? `<p class="note ${draft.ai === 'ok' ? 'ok' : ''}" role="status">${m}${['net', 'busy'].includes(draft.ai) ? ` <button class="link" data-a="retry">${t('Réessayer', 'Try again', 'Reintentar')}</button>` : ''}</p>` : ''}
   ${draft.guess && draft.guess.length ? `<div class="guess">${draft.guess.map((x, i) => x.used ? '' : `<button data-a="guess" data-v="${i}">${dish(x.it)}<strong>${gName(x.it)}</strong><span>${num(Engine.macros(x.it).kcal, 0)} kcal</span><i style="width:${Math.round(Math.min(1, x.s) * 100)}%"></i></button>`).join('')}</div>` : ''}
-  ${draft.items.length ? `<div class="list plan">${draft.items.map((i, n) => `<div class="item"><div><strong>${esc(i.n)}</strong><span id="k${n}">${num(i.k * i.g / 100, 0)} kcal</span></div><label class="g"><input inputmode="numeric" data-c="grams" data-k="${n}" value="${i.g}" aria-label="${esc(i.n)}, g"> g</label><button class="x" data-a="rmfood" data-v="${n}" aria-label="${t('Retirer', 'Remove', 'Quitar')}">×</button></div>`).join('')}</div>
-  <div id="tot">${totals(s)}</div><button class="btn act" data-a="savemeal">${t('Enregistrer le repas', 'Save meal', 'Guardar la comida')}</button>` : ''}
+  ${draft.items.length ? `<div class="list plan foods">${draft.items.map((i, n) => `<div class="item"><i>${dish({ [i.id || 'x' + i.n]: 1 })}</i><div><strong>${esc(iName(i))}</strong><span id="k${n}">${num(i.k * i.g / 100, 0)} kcal</span></div><button class="x" data-a="rmfood" data-v="${n}" aria-label="${t('Retirer', 'Remove', 'Quitar')}">×</button>
+    <div class="pt"><button data-a="part" data-k="${n}" data-v="-1" aria-label="−">−</button><b id="p${n}">${part(i)}</b><button data-a="part" data-k="${n}" data-v="1" aria-label="+">+</button><label class="g"><input inputmode="numeric" data-c="grams" data-k="${n}" value="${i.g}" aria-label="${esc(i.n)}, g"> g</label></div></div>`).join('')}</div><p class="fine">${t('Boules, louches et morceaux sont des tailles moyennes. Ajuste les grammes si tu les connais.', 'Balls, ladles and pieces are average sizes. Adjust the grams if you know them.', 'Bolas, cucharones y trozos son tamaños medios. Ajusta los gramos si los conoces.')}</p>
+  <div id="tot">${totals(s)}</div><button class="btn act" data-a="savemeal">${t('Enregistrer le repas', 'Save meal', 'Guardar la comida')}</button><button class="btn ghost" data-a="fav">${(S.fav || []).some(x => sig(x) === sig(draft.items)) ? t('Retirer de mes plats habituels', 'Remove from usual dishes', 'Quitar de mis platos habituales') : t('Garder dans mes plats habituels', 'Keep in my usual dishes', 'Guardar en mis platos habituales')}</button>` : draft.ai === '' ? usualBox() : ''}
   <h2>${t('Ajouter un aliment', 'Add a food', 'Añadir un alimento')}</h2><input class="search" data-c="q" value="${esc(q)}" placeholder="${t('Riz, poulet, gombo…', 'Rice, chicken, okra…', 'Arroz, pollo, okra…')}" aria-label="${t('Rechercher', 'Search', 'Buscar')}"><div id="res">${results()}</div><p class="fine">${t('Valeurs : table FAO/INFOODS pour l\'Afrique de l\'Ouest (2019), complétée par des moyennes courantes.', 'Values: FAO/INFOODS table for Western Africa (2019), completed with common averages.', 'Valores: tabla FAO/INFOODS de África Occidental (2019), completada con promedios comunes.')}</p></main>`; };
 const totals = s => `<p class="tot"><b>${num(s.kcal, 0)} kcal</b> ${t('Protéines', 'Protein', 'Proteínas')} ${num(s.p, 0)} g, ${t('glucides', 'carbs', 'hidratos')} ${num(s.c, 0)} g, ${t('lipides', 'fat', 'grasas')} ${num(s.f, 0)} g</p>`;
 
@@ -522,11 +574,11 @@ function calendar() {
 }
 V.progress = () => {
   const h = S.st.hist || [], log = S.st.log || {}, best = S.st.best || {}, ids = Object.keys(log).filter(id => EX[id] && log[id].length).sort((a, b) => log[b].length - log[a].length), sk = Engine.streak(h, Date.now()), N = Engine.needs(S.p);
-  if (!h.length) return `<main><header class="brand"><b>${t('Progrès', 'Progress', 'Progreso')}</b></header>${art('progres')}<h1 class="big">${t('Rien à comparer pour l\'instant', 'Nothing to compare yet', 'Nada que comparar aún')}</h1><p class="lead">${t('Termine ta première séance : tes records, tes muscles travaillés et ton calendrier apparaîtront ici.', 'Finish your first session: records, muscles worked and your calendar will show here.', 'Termina tu primera sesión: aquí verás récords, músculos trabajados y tu calendario.')}</p><button class="btn act" data-a="tab" data-v="train">${t('Voir ma séance', 'See my session', 'Ver mi sesión')}</button>${weightBox(N)}${postureLink()}</main>${tabs('progress')}`;
+  if (!h.length) return `<main>${band('hyp', `<div><p>${t('Ton bâton', 'Your stick', 'Tu bastón')}</p><h1>${t('Aucun cran encore', 'No notch yet', 'Aún sin muescas')}</h1></div>${baton(Array.from({ length: 8 }, (_, i) => ['hyp', i ? 'next' : 'now']), 'on')}`, 0)}<h1 class="big">${t('Rien à comparer pour l\'instant', 'Nothing to compare yet', 'Nada que comparar aún')}</h1><p class="lead">${t('Termine ta première séance : tes records, tes muscles travaillés et ton calendrier apparaîtront ici.', 'Finish your first session: records, muscles worked and your calendar will show here.', 'Termina tu primera sesión: aquí verás récords, músculos trabajados y tu calendario.')}</p><button class="btn act" data-a="tab" data-v="train">${t('Voir ma séance', 'See my session', 'Ver mi sesión')}</button>${weightBox(N)}${postureLink()}</main>${tabs('progress')}`;
   const ld = Engine.load(S.st, Date.now() - 7 * 864e5), mx = Math.max(8, ...Object.values(ld)), v = Object.fromEntries(Object.keys(ld).map(m => [m, ld[m] / mx])), big = ['chest', 'upper-back', 'quadriceps', 'hamstring', 'gluteal', 'abs', 'front-deltoids'], low = big.filter(m => (ld[m] || 0) < 3);
   const top = ids.filter(id => best[id]).sort((a, b) => best[b].t - best[a].t).slice(0, 4);
-  return `<main><header class="brand"><b>${t('Progrès', 'Progress', 'Progreso')}</b></header>
-  <p class="sum tri"><span><b>${h.length}</b>${t(h.length > 1 ? 'séances' : 'séance', h.length > 1 ? 'sessions' : 'session', h.length > 1 ? 'sesiones' : 'sesión')}</span><span><b>${num(h.reduce((a, x) => a + x.min, 0) / 60)}</b>${t('heures', 'hours', 'horas')}</span><span><b>${sk}</b>${t(sk > 1 ? 'semaines d\'affilée' : 'semaine d\'affilée', sk === 1 ? 'week in a row' : 'weeks in a row', sk === 1 ? 'semana seguida' : 'semanas seguidas')}</span></p>
+  const tot = S.st.count || h.length, from = Math.floor((h.length - 1) / 10) * 10, row = h.slice(Math.max(0, from - 10));
+  return `<main>${band('hyp', `<div><p>${t('Ton bâton', 'Your stick', 'Tu bastón')}</p><h1>${crans(tot)}</h1><p>${num(h.reduce((a, x) => a + x.min, 0) / 60)} ${t('heures d\'entraînement', 'hours of training', 'horas de entrenamiento')}${sk > 1 ? `, ${sk} ${t('semaines d\'affilée', 'weeks in a row', 'semanas seguidas')}` : ''}</p></div>${[0, 1].map(r => row.slice(r * 10, r * 10 + 10)).filter(x => x.length).map(x => baton(Array.from({ length: 10 }, (_, i) => x[i] ? [x[i].kind, 'done'] : ['', i === x.length ? 'now' : 'next']), 'on')).join('')}`, 0)}
   ${calendar()}
   ${top.length ? `<h2>${t('Tes records', 'Your records', 'Tus récords')}</h2><div class="list plan">${top.map(id => { const e = EX[id], b = best[id]; return `<button class="item" data-a="exo" data-v="${id}">${fig(id, 'th', 'data-still')}<div><strong>${tr(e.name)}</strong><span>${new Date(b.t).toLocaleDateString(S.lang, { day: 'numeric', month: 'long' })}${e.inc ? `, ${t('maximum estimé', 'estimated max', 'máximo estimado')} ${wt(Math.round(b.v))}` : ''}</span></div><b class="rec">${b.reps}${e.unit === 's' ? ' s' : ''}${b.load ? ' × ' + wt(b.load) : ''}</b></button>`; }).join('')}</div>` : ''}
   <h2>${t('Muscles des 7 derniers jours', 'Muscles, last 7 days', 'Músculos, últimos 7 días')}</h2><section class="card">${bodyMap(v, 'xl')}<p class="fine">${low.length && low.length < big.length ? t('Peu travaillés', 'Undertrained', 'Poco trabajados') + ' : ' + low.map(m => tr(MNAME[m]).toLowerCase()).join(', ') + '.' : low.length ? t('Rien cette semaine.', 'Nothing this week.', 'Nada esta semana.') : t('Bel équilibre cette semaine.', 'Well balanced this week.', 'Buen equilibrio esta semana.')}</p></section>
@@ -540,7 +592,7 @@ const weightBox = N => { if (N.protect) return ''; const w = S.p.w || [], tr2 = 
 
 /* ---------- profil ---------- */
 V.me = () => { const N = Engine.needs(S.p), dn = S.rem && S.rem.days ? Array.from({ length: 7 }, (_, i) => S.rem.days >> i & 1 ? new Date(2024, 0, 1 + i).toLocaleDateString(S.lang, { weekday: 'short' }).replace('.', '') : 0).filter(Boolean).join(', ') : '', li = (v, l, s) => `<button class="nav" data-a="go" data-v="${v}"><span><strong>${l}</strong><small>${s}</small></span><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`;
-  return `<main><header class="brand"><b>${t('Profil', 'Profile', 'Perfil')}</b></header><section class="mecard">${fig('rest')}<div><strong>${Object.keys(S.p.goals).map(g => tr(GOAL[g])).join(', ')}</strong><span>${S.p.days} ${t('séances par semaine', 'sessions a week', 'sesiones por semana')}</span></div></section>
+  return `<main>${band('pow', `<div class="duo"><div><p>${t('Ton profil', 'Your profile', 'Tu perfil')}</p><h1>${crans(S.st.count || (S.st.hist || []).length)}</h1><p>${Object.keys(S.p.goals).map(g => tr(GOAL[g])).join(', ')}, ${S.p.days} ${t('séances par semaine', 'sessions a week', 'sesiones por semana')}</p></div>${fig('rest', '', 'data-look="pow"')}</div>`, 1)}
   <h2>${t('Entraînement', 'Training', 'Entrenamiento')}</h2><div class="list">
   ${li('edit/goals', t('Objectifs', 'Goals', 'Objetivos'), Object.keys(S.p.goals).map(g => tr(GOAL[g])).join(', '))}
   ${li('edit/setup', t('Rythme et matériel', 'Schedule and equipment', 'Ritmo y material'), `${S.p.days} × ${S.p.minutes} min, ${S.p.equip.map(e => tr(EQUIP[e]).toLowerCase()).join(', ') || t('poids du corps', 'bodyweight', 'peso corporal')}`)}
@@ -648,7 +700,11 @@ const A = {
   flip: () => { facing = facing === 'user' ? 'environment' : 'user'; render(); },
   shot: () => { const v = $('#vid'); if (v && v.videoWidth && v.readyState > 1) toPhoto(v, v.videoWidth, v.videoHeight); },
   manual: () => { photo = null; q = ''; draft = { items: [], ai: '' }; go('compose'); }, retry: () => S.key ? aiMeal() : local(draft),
-  addfood: v => { draft.items.push(fromDb(v, { c: 200, p: 120, f: 20, v: 100 }[FOOD[v][6]])); q = ''; render(); scrollTo(0, 0); },
+  part: (v, k) => { const i = draft.items[+k], u = Dish.unit(i.id || 'x' + i.n)[3], n = Math.round(i.g / u * 2) / 2; i.g = Math.round(Math.max(.5, n + v * .5) * u); const y = scrollY; render(); scrollTo(0, y); },
+  usual: v => { const u = usual()[+v]; if (!u) return; photo = null; q = ''; draft = { items: u.items.map(i => ({ ...i, n: iName(i) })), ai: 'ok2' }; go('compose'); },
+  fav: () => { const k = sig(draft.items); S.fav = S.fav || []; const had = S.fav.some(x => sig(x) === k); S.fav = S.fav.filter(x => sig(x) !== k); if (!had) { S.fav.unshift(draft.items.map(i => ({ ...i }))); S.fav = S.fav.slice(0, 12); } save(); const y = scrollY; render(); scrollTo(0, y); toast(had ? t('Plat retiré.', 'Dish removed.', 'Plato quitado.') : t('Plat gardé.', 'Dish kept.', 'Plato guardado.')); },
+  sharecard: () => shareCard(),
+  addfood: v => { draft.items.push(fromDb(v, Dish.unit(v)[3])); q = ''; render(); scrollTo(0, 0); },
   rmfood: v => { draft.items.splice(+v, 1); render(); },
   savemeal: () => { const items = draft.items.filter(i => i.g > 0); if (!items.length) return toast(t('Indique au moins une quantité.', 'Enter at least one amount.', 'Indica al menos una cantidad.')); S.meals.push({ t: Date.now(), items }); if (S.meals.length > 600) S.meals.shift(); draft = photo = null; save(); toast(t('Repas enregistré.', 'Meal saved.', 'Comida guardada.')); location.replace('#/food'); },
   delmeal: v => { S.meals = S.meals.filter(m => m.t !== +v); save(); render(); },
@@ -664,7 +720,7 @@ const A = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.v, b.dataset.k); });
 const parse = v => parseFloat(String(v).replace(',', '.'));
 const LIM = { age: [10, 100], weight: [25, 300], height: [100, 230], waist: [40, 200] };
-document.addEventListener('input', e => { const i = e.target, k = i.dataset.k; if (i.dataset.c === 'grams') { const v = Math.min(3000, Math.max(0, parse(i.value) || 0)); draft.items[k].g = v; $('#k' + k).textContent = num(draft.items[k].k * v / 100, 0) + ' kcal'; $('#tot').innerHTML = totals(sum(draft.items)); } if (i.dataset.c === 'cname') cust.name = i.value; if (i.dataset.c === 'q') { q = i.value; $('#res').innerHTML = results(); } });
+document.addEventListener('input', e => { const i = e.target, k = i.dataset.k; if (i.dataset.c === 'grams') { const v = Math.min(3000, Math.max(0, parse(i.value) || 0)); draft.items[k].g = v; $('#k' + k).textContent = num(draft.items[k].k * v / 100, 0) + ' kcal'; $('#p' + k).textContent = part(draft.items[k]); $('#tot').innerHTML = totals(sum(draft.items)); } if (i.dataset.c === 'cname') cust.name = i.value; if (i.dataset.c === 'q') { q = i.value; $('#res').innerHTML = results(); } });
 document.addEventListener('change', async e => {
   const i = e.target, k = i.dataset.k, f = i.files && i.files[0];
   switch (i.dataset.c) {

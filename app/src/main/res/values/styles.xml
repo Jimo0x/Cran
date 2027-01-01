@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="chalk">#fff4f3fa</color>
+    <color name="chalk">#ffe6eaf2</color>
+    <color name="indigo">#ff3b3fc4</color>
     <color name="ink">#ff1a1b3a</color>
     <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/chalk</item>
