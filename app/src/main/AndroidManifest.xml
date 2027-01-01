@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.oralix.cran" android:versionCode="4" android:versionName="3.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.oralix.cran" android:versionCode="5" android:versionName="3.2">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
@@ -26,6 +26,7 @@
         <service android:name="com.oralix.cran.SessionService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Workout rest timer started by the user"/>
         </service>
+        <provider android:name="com.oralix.cran.ShareProvider" android:authorities="com.oralix.cran.share" android:exported="false" android:grantUriPermissions="true"/>
         <receiver android:name="com.oralix.cran.UpdateReceiver" android:exported="false"/>
         <receiver android:name="com.oralix.cran.ReminderReceiver" android:exported="false">
             <intent-filter>

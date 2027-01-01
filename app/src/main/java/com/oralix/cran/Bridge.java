@@ -1,5 +1,6 @@
 package com.oralix.cran;
 
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
@@ -117,6 +118,24 @@ public class Bridge {
         send.putExtra(Intent.EXTRA_TITLE, title);
         send.putExtra(Intent.EXTRA_TEXT, text);
         activity.startActivity(Intent.createChooser(send, title));
+    }
+
+    /** Partage une image PNG (en base64) avec l'application choisie. */
+    @JavascriptInterface
+    public void shareImage(String png, String text) {
+        try (java.io.OutputStream out = new java.io.FileOutputStream(ShareProvider.file(activity))) {
+            out.write(java.util.Base64.getDecoder().decode(png));
+        } catch (java.io.IOException | IllegalArgumentException e) {
+            return;
+        }
+        Uri uri = ShareProvider.uri(activity);
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("image/png");
+        send.putExtra(Intent.EXTRA_STREAM, (android.os.Parcelable) uri);
+        send.putExtra(Intent.EXTRA_TEXT, text);
+        send.setClipData(ClipData.newRawUri("Cran", uri));   // l'aperçu et l'application choisie peuvent lire l'image
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        activity.startActivity(Intent.createChooser(send, text));
     }
 
     @JavascriptInterface
