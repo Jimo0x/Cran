@@ -4,6 +4,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 
 /** Fonctions Android offertes à la page. */
@@ -74,6 +75,29 @@ public class Bridge {
         @Override
         public void run() {
             activity.askNotifications();
+        }
+    }
+
+    /** Accorde les barres d'Android au mode clair ou sombre de la page. */
+    @JavascriptInterface
+    public void bars(boolean dark) {
+        activity.runOnUiThread(new Bars(activity, dark));
+    }
+
+    private static class Bars implements Runnable {
+        private final MainActivity activity;
+        private final boolean dark;
+
+        Bars(MainActivity activity, boolean dark) {
+            this.activity = activity;
+            this.dark = dark;
+        }
+
+        @Override
+        public void run() {
+            activity.getWindow().setStatusBarColor(dark ? 0xFF12181E : 0xFFF4F6F8);
+            activity.getWindow().setNavigationBarColor(dark ? 0xFF1B232B : 0xFFFFFFFF);
+            activity.getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
     }
 
