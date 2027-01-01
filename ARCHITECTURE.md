@@ -1,7 +1,7 @@
 # Cran : architecture, parcours et sécurité
 
 ## Ouvrir le projet
-Ouvre ce dossier dans Android Studio, puis Run. Les fichiers Gradle n'ont pas été testés : l'APK livré a été construit sans Gradle. La clé de signature n'est pas dans ce dépôt : voir README.md.
+Ouvre ce dossier dans Android Studio, puis Run. La compilation Gradle est vérifiée à chaque push par GitHub Actions. La clé de signature n'est pas dans ce dépôt : voir README.md.
 
 ## Architecture
 | Couche | Où | Rôle |
@@ -41,7 +41,7 @@ Il n'y a pas de serveur. Pour distribuer l'app à d'autres personnes, il en faud
 - Avant une publication, il faudra encore : politique de confidentialité, déclaration des données de santé sur le Play Store, et étude de la loi applicable (au Bénin, le Code du numérique et l'APDP).
 
 ## Composants tiers
-MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 (Apache 2.0). Carte du corps tirée de react-body-highlighter (MIT, © 2020 GV79). Polices Bricolage Grotesque et Figtree (SIL OFL 1.1).
+MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 (Apache 2.0). Carte du corps tirée de react-body-highlighter (MIT, © 2020 GV79). Polices Jaro, modifiée sous le nom Cran Titre, et Figtree (SIL OFL 1.1).
 
 ## Ajouts de la version 3
 
@@ -64,3 +64,12 @@ MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 (Apache 2.0). Carte d
 3. Publier une release GitHub avec un tag comme `v3.2` et y joindre l'APK. Le texte de la release s'affiche dans l'application.
 
 Le Play Store interdit ce mode de mise à jour : il faudra le retirer pour une version Play Store.
+
+## Ajouts de la version 3.2
+
+- **Identité** : un cran est une entaille. Une séance faite taille une encoche dans le bâton (`baton`), coupe le bord de la page d'accueil (`notched`) et donne sa forme au logo. Dans toute l'app, un V coupé à droite signale ce qui se touche. Aucun arrondi décoratif.
+- `reps.js` : règles de technique (`FORM`) lues à chaque répétition. Un conseil n'est dit que si le défaut revient deux fois de suite. La colonne n'est pas visible par MediaPipe : le dos rond n'est donc pas jugé. Les seuils sont calés sur 8 vidéos et restent des choix pratiques.
+- `errs.js` et `Fig.bad` : l'erreur la plus courante, animée à côté du bon geste.
+- `dishes.js` : dessin de chaque aliment et mesures de cuisine moyennes (boule, louche, morceau).
+- `ShareProvider` : prête l'image de fin de séance à l'application choisie. L'image ne contient ni poids du corps, ni mesures, ni photo.
+- `tests/` : lancer `node --test tests/*.test.js`.
