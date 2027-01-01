@@ -41,4 +41,12 @@ Il n'y a pas de serveur. Pour distribuer l'app à d'autres personnes, il en faud
 - Avant une publication, il faudra encore : politique de confidentialité, déclaration des données de santé sur le Play Store, et étude de la loi applicable (au Bénin, le Code du numérique et l'APDP).
 
 ## Composants tiers
-MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 (Apache 2.0) ; polices Big Shoulders et Instrument Sans (SIL OFL 1.1).
+MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 (Apache 2.0). Carte du corps tirée de react-body-highlighter (MIT, © 2020 GV79). Polices Bricolage Grotesque et Figtree (SIL OFL 1.1).
+
+## Ajouts de la version 3
+
+- `body.js` : tracés de la carte des muscles, de face et de dos.
+- `SessionService` : compte à rebours en notification et alerte de fin de repos quand l'app est en arrière-plan.
+- `ReminderReceiver` : rappels les jours choisis, annulés si la séance du jour est faite, remis en place après un redémarrage.
+- `engine.js` : séries d'échauffement (`ramp`), records (`records`), série de semaines (`streak`), charge par muscle (`load`), tendance du poids (`trend`).
+- Le suivi du poids est masqué pour les moins de 18 ans, la grossesse et un rapport difficile à la nourriture.
