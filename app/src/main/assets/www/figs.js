@@ -132,7 +132,7 @@ const Fig = (() => {
     const c = (l1 * l1 + d * d - l2 * l2) / (2 * d), e = Math.sqrt(Math.max(0, l1 * l1 - c * c)) * sgn;
     return [[a[0] + ux * c - uy * e, a[1] + uy * c + ux * e], [a[0] + ux * d, a[1] + uy * d]];
   }
-  const PL = ['#C8324A', '#3B3FC4', '#FF9A2E'];
+  const PL = ['#C4202B', '#17479E', '#F5B700'];
   // Quatre coachs : coiffure, carrure et tenue
   const WHO = { awa: {}, kofi: { hair: 'short', broad: 1.1, band: 0 }, zina: { hair: 'hijab', long: 1 }, sena: { hair: 'braids', body: 1.24 } };
   const SKIN = [['#F0C29B', '#D39E75'], ['#B97A4B', '#945C35'], ['#8A5233', '#6B3D25'], ['#54301F', '#3B2015']];
@@ -144,7 +144,7 @@ const Fig = (() => {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
     g.setTransform(k, 0, 0, -k, cv.width / 2, z > 1 ? cv.height + 78 * k : cv.height - 12 * k);
     const X = WHO[opt.who || who] || {}, bf = X.body || 1, sk0 = SKIN[opt.tone != null ? opt.tone : tone];
-    const c = Object.assign({ skin: sk0[0], skin2: sk0[1], hair: '#1D1512', top: '#FF7F2A', top2: '#DB6212', pant: '#25275A', pant2: '#191B40', shoe: '#FFFFFF', shoe2: '#C9CCE0', gear: '#6A6E94', floor: 'rgba(120,124,165,.42)', veil: '#3B3FC4', veil2: '#2C2F9A' }, opt.c);
+    const c = Object.assign({ skin: sk0[0], skin2: sk0[1], hair: '#1D1512', top: '#2F66C4', top2: '#234F9B', pant: '#26313D', pant2: '#1A232C', shoe: '#FFFFFF', shoe2: '#CBD3DA', gear: '#77838E', floor: 'rgba(120,132,144,.35)', veil: '#8FA9CF', veil2: '#7590B8' }, opt.c);
     const q = at(m, time), leg = m.front ? [-1, 1] : [1, 1];
     const cap = (a, b, ra, rb, col) => { const an = Math.atan2(b[1] - a[1], b[0] - a[0]); g.fillStyle = col; g.beginPath(); g.arc(a[0], a[1], ra, an + Math.PI / 2, an - Math.PI / 2); g.arc(b[0], b[1], rb, an - Math.PI / 2, an + Math.PI / 2); g.closePath(); g.fill(); };
     const ln = (a, b, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); };

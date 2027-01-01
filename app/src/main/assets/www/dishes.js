@@ -70,7 +70,7 @@ const Dish = (() => {
   const SLOTS = { 1: [[50, 50, 1.4]], 2: [[33, 46, .95], [67, 55, .95]], 3: [[32, 41, .8], [68, 40, .8], [50, 68, .8]], 4: [[32, 35, .68], [68, 34, .68], [33, 66, .68], [67, 66, .68]] };
   function draw(items, cls = '') {
     const ids = Object.keys(items).filter(k => k !== 'huile' || Object.keys(items).length === 1).sort((a, b) => items[b] - items[a]).slice(0, 4), pos = SLOTS[Math.max(1, ids.length)];
-    return `<svg class="dish ${cls}" viewBox="0 0 100 100" aria-hidden="true"><path class="rim" d="M50 1A49 49 0 1099 50L86 46L97 37A49 49 0 0050 1Z"/><circle cx="50" cy="50" r="38" class="well"/>${ids.map((id, i) => { const [f, c, x] = kind(id), [a, b, k] = pos[i]; return `<g transform="translate(${a} ${b}) scale(${k})">${G[f](c || '#E0703A', x)}</g>`; }).join('')}</svg>`;
+    return `<svg class="dish ${cls}" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" class="rim"/><circle cx="50" cy="50" r="38" class="well"/>${ids.map((id, i) => { const [f, c, x] = kind(id), [a, b, k] = pos[i]; return `<g transform="translate(${a} ${b}) scale(${k})">${G[f](c || '#E0703A', x)}</g>`; }).join('')}</svg>`;
   }
   /* Mesures de cuisine, en grammes. Ce sont des moyennes : la taille d'une boule change d'une maison à l'autre. */
   const U = {
