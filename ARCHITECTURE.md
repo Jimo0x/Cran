@@ -35,7 +35,7 @@ Il n'y a pas de serveur. Pour distribuer l'app à d'autres personnes, il en faud
 - Stockées dans l'espace privé de l'app, protégé par le chiffrement du téléphone ; exclues des sauvegardes automatiques Android.
 - Photos de posture : traitées en mémoire, jamais écrites ni envoyées.
 - Photo de plat : envoyée à l'API seulement après activation par l'utilisateur.
-- La politique de sécurité de la page n'autorise qu'une adresse externe, `api.anthropic.com`.
+- La politique de sécurité de la page n'autorise qu'une adresse externe, `api.anthropic.com`. La partie Android contacte aussi GitHub pour les mises à jour, sans envoyer de donnée personnelle.
 - La clé API n'est pas incluse dans la copie de sauvegarde. Elle est lisible par quelqu'un qui aurait un accès root au téléphone.
 - L'utilisateur peut enregistrer une copie et tout effacer.
 - Avant une publication, il faudra encore : politique de confidentialité, déclaration des données de santé sur le Play Store, et étude de la loi applicable (au Bénin, le Code du numérique et l'APDP).
@@ -50,3 +50,17 @@ MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 (Apache 2.0). Carte d
 - `ReminderReceiver` : rappels les jours choisis, annulés si la séance du jour est faite, remis en place après un redémarrage.
 - `engine.js` : séries d'échauffement (`ramp`), records (`records`), série de semaines (`streak`), charge par muscle (`load`), tendance du poids (`trend`).
 - Le suivi du poids est masqué pour les moins de 18 ans, la grossesse et un rapport difficile à la nourriture.
+
+## Ajouts de la version 3.1
+
+- `reps.js` : compteur de répétitions. Il suit l'angle d'une articulation dans le squelette 3D de MediaPipe ; une répétition est un aller assez ample suivi d'un retour. Essayé sur 8 vidéos réelles (curl, développé, tractions, pompes, squats) : 59 répétitions sur 59 à 12 images par seconde. Les autres exercices utilisent le même principe mais n'ont pas encore été filmés.
+- `fao.js` : 259 aliments de la table FAO/INFOODS pour l'Afrique de l'Ouest (2019). 35 aliments de `data.js` prennent aussi leurs valeurs dans cette table.
+- `Updater`, `UpdateReceiver` : lecture de la dernière release GitHub, téléchargement, contrôle SHA-256, puis installation par-dessus avec `PackageInstaller`. Android refuse un fichier signé avec une autre clé.
+
+### Publier une mise à jour
+
+1. Augmenter `versionCode` et `versionName`.
+2. Signer avec la même clé que les versions précédentes.
+3. Publier une release GitHub avec un tag comme `v3.2` et y joindre l'APK. Le texte de la release s'affiche dans l'application.
+
+Le Play Store interdit ce mode de mise à jour : il faudra le retirer pour une version Play Store.
