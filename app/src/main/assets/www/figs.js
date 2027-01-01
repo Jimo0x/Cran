@@ -103,7 +103,7 @@ const Fig = (() => {
   }
   function mix(a, b, k) {
     const v = (x, y) => [lerp(x[0], y[0], k), lerp(x[1], y[1], k)], t = lerp(a.t, b.t, k), h = v(a.h, b.h);
-    const o = solve({ h, t, H: [[0, 0], [0, 0]], A: [v(a.A[0], b.A[0]), v(a.A[1], b.A[1])], hx: lerp(a.hx || 0, b.hx || 0, k), br: lerp(a.br || 0, b.br || 0, k), toe: a.toe, heel: k < .5 ? a.heel : b.heel, point: k < .5 ? a.point : b.point, flat: a.flat });
+    const o = solve({ h, t, H: [[0, 0], [0, 0]], A: [v(a.A[0], b.A[0]), v(a.A[1], b.A[1])], hx: lerp(a.hx || 0, b.hx || 0, k), br: lerp(a.br || 0, b.br || 0, k), rd: lerp(a.rd || 0, b.rd || 0, k), toe: a.toe, heel: k < .5 ? a.heel : b.heel, point: k < .5 ? a.point : b.point, flat: a.flat });
     // main : fixe si elle est posée des deux côtés, sinon elle suit l'épaule
     o.H = [0, 1].map(i => { const p = a.H[i], q2 = b.H[i]; if (Array.isArray(p) && Array.isArray(q2)) return v(p, q2); const A = solve(a), B = solve(b), ra = [A.H[i][0] - A.sh[0], A.H[i][1] - A.sh[1]], rb = [B.H[i][0] - B.sh[0], B.H[i][1] - B.sh[1]], w = v(ra, rb); return [o.sh[0] + w[0], o.sh[1] + w[1]]; });
     return o;
@@ -113,6 +113,20 @@ const Fig = (() => {
     const u = (time / m.d) % 1; let i = 0; while (i < f.length - 2 && u >= f[i + 1][0]) i++;
     return mix(f[i][1], f[i + 1][1], ease(Math.min(1, (u - f[i][0]) / (f[i + 1][0] - f[i][0]))));
   }
+  /* Erreur fréquente : la même animation, avec le défaut. */
+  const mv = (p, o) => ({ ...p, ...o }), half = (a, b, k) => { const H = [0, 1].map(i => { const x = a.H[i], y = b.H[i]; if (Array.isArray(x) && Array.isArray(y)) return [lerp(x[0], y[0], k), lerp(x[1], y[1], k)]; const A = solve(a), B = solve(b), q = solve({ h: [lerp(a.h[0], b.h[0], k), lerp(a.h[1], b.h[1], k)], t: lerp(a.t, b.t, k), H: [[0, 0], [0, 0]], A: a.A }); return [q.sh[0] + lerp(A.H[i][0] - A.sh[0], B.H[i][0] - B.sh[0], k), q.sh[1] + lerp(A.H[i][1] - A.sh[1], B.H[i][1] - B.sh[1], k)]; }); return { ...b, h: [lerp(a.h[0], b.h[0], k), lerp(a.h[1], b.h[1], k)], t: lerp(a.t, b.t, k), A: [0, 1].map(i => [lerp(a.A[i][0], b.A[i][0], k), lerp(a.A[i][1], b.A[i][1], k)]), H }; };
+  const BAD = {
+    lean: f => [f[0], mv(f[1], { h: [f[1].h[0] - 6, f[1].h[1] + 6], t: f[1].t + 34 })],
+    half: f => [f[0], half(f[0], f[1], .42)],
+    tall: f => f.map(p => mv(p, { h: [p.h[0] + 2, p.h[1] + 20] })),
+    low: f => [half(f[0], f[1], .58), f[1]],
+    sag: f => f.map(p => mv(p, { h: [p.h[0] + 3, Math.max(13, p.h[1] - 15)], t: p.t - 15 })),
+    round: f => f.map(p => p.t > 30 ? mv(p, { rd: 13, hx: -3, t: p.t + 6 }) : p),
+    swing: f => [mv(f[0], { h: [f[0].h[0], f[0].h[1]], t: f[0].t + 12 }), mv(f[1], { h: [f[1].h[0] + 7, f[1].h[1] - 1], t: f[1].t - 20 })],
+    arch: f => f.map((p, i) => i ? mv(p, { h: [p.h[0] + 9, p.h[1] - 1], t: p.t - 19 }) : p),
+    high: f => [f[0], mv(f[1], { H: [s(-50, 42), s(50, 42)] })]
+  };
+  function bad(id, kind) { const k = 'x_' + id, m = M[id]; if (!M[k] && m && BAD[kind]) { const f = Array.isArray(m.f[0]) ? [m.f[0][1], m.f.reduce((a, b) => Math.abs(b[0] - .45) < Math.abs(a[0] - .45) ? b : a)[1]] : m.f.slice(0, 2); M[k] = { ...m, f: BAD[kind](f) }; } return M[k] ? k : null; }
   function ik(a, b, l1, l2, sgn) {
     const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.min(l1 + l2 - .01, Math.max(Math.abs(l1 - l2) + .01, Math.hypot(dx, dy))), n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n;
     const c = (l1 * l1 + d * d - l2 * l2) / (2 * d), e = Math.sqrt(Math.max(0, l1 * l1 - c * c)) * sgn;
@@ -191,6 +205,10 @@ const Fig = (() => {
     // buste
     const br = 1 + (q.br || 0) * .05, wa = [lerp(hip[0], sh[0], .3), lerp(hip[1], sh[1], .3)], ch = [sh[0] - ax[0] * 9, sh[1] - ax[1] * 9];
     if (m.front) { g.fillStyle = c.top; g.beginPath(); const hw = 19 * (X.broad || 1) * bf; g.roundRect(sh[0] - hw, hip[1], hw * 2, L.torso + 2, 11); g.fill(); cap([hip[0] - 7 * bf, hip[1] + 2], [hip[0] + 7 * bf, hip[1] + 2], 10.5 * bf, 10.5 * bf, c.pant); }
+    else if (q.rd) {   // dos rond : le buste se courbe au lieu de rester droit
+      const ww = bf > 1 ? 1.34 : 1, at2 = (k, o) => [lerp(hip[0], sh[0], k) - fw[0] * o, lerp(hip[1], sh[1], k) - fw[1] * o], a = at2(.35, q.rd), b = at2(.68, q.rd * 1.05);
+      cap(hip, a, 12.5 * ww, 12 * ww, c.top); cap(a, b, 12 * ww, 12.5 * ww, c.top); cap(b, ch, 12.5 * ww, 13 * ww, c.top); cap(hip, [lerp(hip[0], a[0], .25), lerp(hip[1], a[1], .25)], 12.5 * ww, 12.2 * ww, c.pant);
+    }
     else { const ww = bf > 1 ? 1.34 : 1; cap(wa, ch, 11.5 * ww, 14 * br * (X.broad || 1) * (bf > 1 ? 1.12 : 1), c.top); cap(hip, wa, 12.5 * ww, 11.5 * ww, c.top); cap(hip, [lerp(hip[0], sh[0], .09), lerp(hip[1], sh[1], .09)], 12.5 * ww, 12.2 * ww, c.pant); }
     if (m.b === 'back') disc([sh[0] - fw[0] * 9 + ax[0] * 1, sh[1] - fw[1] * 9 + ax[1] * 1]);
     if (m.b === 'hip') disc([hip[0] + fw[0] * 16, hip[1] - fw[1] * 0 + 14]);
@@ -207,5 +225,5 @@ const Fig = (() => {
     a.forEach(c => { if (c.dataset.still != null || still()) { if (!c.dataset.done) { const m = M[c.dataset.fig] || M.rest; draw(c, c.dataset.fig, Array.isArray(m.f[0]) ? m.d * .4 : m.d / m.f.length, look(c)); c.dataset.done = 1; } } else if (!document.hidden) { live = true; if (c.dataset.pause == null || !c.dataset.once) { c.dataset.once = 1; draw(c, c.dataset.fig, (performance.now() - t0) / 1000, look(c)); } } });
     raf = live ? requestAnimationFrame(loop) : 0;
   }
-  return { M, draw, set(w, t) { who = WHO[w] ? w : 'awa'; tone = t != null && SKIN[t] ? t : 2; }, WHO, SKIN, start() { cancelAnimationFrame(raf); loop(); }, has: id => !!M[id] };
+  return { M, bad, draw, look: k => ({ c: LOOK[k] || {} }), set(w, t) { who = WHO[w] ? w : 'awa'; tone = t != null && SKIN[t] ? t : 2; }, WHO, SKIN, start() { cancelAnimationFrame(raf); loop(); }, has: id => !!M[id] };
 })();
