@@ -25,8 +25,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     static final String HOST = "appassets.androidplatform.net";
     private static final int REQ_CAMERA = 1, REQ_FILE = 2, REQ_SAVE = 3, REQ_NOTIFY = 4;
     static volatile boolean visible;
+    static volatile MainActivity current;
 
     WebView web;
+    final Updater updater = new Updater(this);
     private PermissionRequest pendingCamera;
     private ValueCallback<Uri[]> pendingFile;
     private String pendingSave;
@@ -37,6 +39,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        current = this;
         voice = new TextToSpeech(getApplicationContext(), this);
         web = new WebView(this);
         WebSettings s = web.getSettings();
@@ -172,6 +175,26 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
     }
 
+    /** Exécute du code dans la page, depuis n'importe quel fil. */
+    void js(String code) {
+        runOnUiThread(new Js(this, code));
+    }
+
+    private static class Js implements Runnable {
+        private final MainActivity activity;
+        private final String code;
+
+        Js(MainActivity activity, String code) {
+            this.activity = activity;
+            this.code = code;
+        }
+
+        @Override
+        public void run() {
+            if (current == activity) activity.web.evaluateJavascript(code, null);
+        }
+    }
+
     private void saved(boolean ok) {
         web.evaluateJavascript("savedFile(" + ok + ")", null);
     }
@@ -194,10 +217,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         super.onResume();
         visible = true;
         web.onResume();
+        updater.resume();
     }
 
     @Override
     protected void onDestroy() {
+        if (current == this) current = null;
         stopService(new Intent(this, SessionService.class));
         voice.shutdown();
         web.destroy();

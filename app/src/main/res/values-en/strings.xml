@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="updated">Cran is up to date</string>
+    <string name="updated_text">Tap to reopen the app.</string>
+</resources>

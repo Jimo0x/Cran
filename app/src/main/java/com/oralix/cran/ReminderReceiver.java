@@ -37,6 +37,10 @@ public class ReminderReceiver extends BroadcastReceiver {
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTimeInMillis(), pi);
     }
 
+    private static String text(Context c, String name) {
+        return c.getString(c.getResources().getIdentifier(name, "string", c.getPackageName()));
+    }
+
     private static boolean doneToday(SharedPreferences p) {
         Calendar a = Calendar.getInstance(), b = Calendar.getInstance();
         b.setTimeInMillis(p.getLong("last", 0));
@@ -46,6 +50,10 @@ public class ReminderReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
         SharedPreferences p = prefs(c);
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) {
+            SessionService.channels(c);
+            ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(4, SessionService.builder(c, "alert", text(c, "updated"), text(c, "updated_text")).setAutoCancel(true).build());
+        }
         if (FIRE.equals(i.getAction()) && !doneToday(p) && !MainActivity.visible) {
             SessionService.channels(c);
             ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(3, SessionService.builder(c, "alert", p.getString("title", "Cran"), p.getString("text", "")).setAutoCancel(true).build());

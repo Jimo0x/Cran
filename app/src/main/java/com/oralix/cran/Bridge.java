@@ -77,6 +77,39 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public String version() {
+        return Updater.version(activity);
+    }
+
+    /** Demande la dernière version publiée ; la réponse arrive dans updateInfo(). */
+    @JavascriptInterface
+    public void checkUpdate() {
+        activity.updater.check();
+    }
+
+    /** Télécharge puis installe une version ; les étapes arrivent dans updateState(). */
+    @JavascriptInterface
+    public void update(String url, String sha, String version) {
+        activity.runOnUiThread(new Update(activity, url, sha));
+    }
+
+    private static class Update implements Runnable {
+        private final MainActivity activity;
+        private final String url, sha;
+
+        Update(MainActivity activity, String url, String sha) {
+            this.activity = activity;
+            this.url = url;
+            this.sha = sha;
+        }
+
+        @Override
+        public void run() {
+            activity.updater.start(url, sha);
+        }
+    }
+
+    @JavascriptInterface
     public void share(String title, String text) {
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
