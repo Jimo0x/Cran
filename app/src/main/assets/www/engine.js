@@ -47,8 +47,9 @@ const Engine = {
   /* Exercices du même mouvement que l'on peut mettre à la place */
   options(p, st, id) { return Object.values(EX).filter(e => e.pat === EX[id].pat && e.id !== id && Engine.usable(p, st, e) && e.lvl <= p.level + 1); },
   pick(p, st, pat, kind, seed) {
+    // un exercice créé par l'utilisateur n'est proposé qu'en remplacement
     const nexts = new Set(Object.values(EX).map(e => e.next).filter(Boolean));
-    const ok = e => Engine.equipOk(p, e) && !(p.caution && (e.impact || e.eq === 'bb')) && !(st.banned || {})[e.id];
+    const ok = e => !e.custom && Engine.equipOk(p, e) && !(p.caution && (e.impact || e.eq === 'bb')) && !(st.banned || {})[e.id];
     let c = Object.values(EX).filter(e => e.pat === pat && ok(e) && e.lvl <= p.level && !nexts.has(e.id));
     // La variante de départ suit le niveau, puis les paliers débloqués
     c = c.map(e => {
@@ -77,6 +78,7 @@ const Engine = {
       let pats = [...(same % 2 ? B : A)];
       if (kind === 'pow') pats = ['power', ...pats];
       ['pushh','pullh','pushv','pullv','hinge','squat'].forEach(x => pats.includes(x) || pats.push(x));
+      if (kind === 'hyp' || kind === 'reh') pats.splice(5, 0, 'arms', 'calf');
       const fixes = (st.fixes || []).slice(0, kind === 'reh' ? 3 : 1);
       const seen = new Set();
       const add = (e, sch) => {
@@ -97,10 +99,12 @@ const Engine = {
         const k = s.blocks.length;
         add(Engine.pick(p, st, pat, kind, same >> 1), pat === 'power' ? SCHEME.pow : kind === 'pow' ? SCHEME.str : base);
         if (s.blocks.length > nf + 3 && Engine.duration(s) > p.minutes) { s.blocks.length = k; break; }
-        if (s.blocks.length - nf >= 7) break;
+        if (s.blocks.length - nf >= 8) break;
       }
       if (!deload) for (let n = 0; n < 2; n++) for (const b of s.blocks.slice(nf)) { if (b.sets >= 5) continue; b.sets++; if (Engine.duration(s) > p.minutes) b.sets--; }
-      while (Engine.duration(s) > p.minutes + 3 && s.blocks.some(b => b.sets > 2)) s.blocks.reduce((a, b) => b.sets > a.sets ? b : a).sets--;
+      const seenPat = new Set();
+      s.blocks.slice(nf).forEach(b => { const e = EX[b.ex]; if (!deload && b.load && !seenPat.has(e.pat) && ['squat','hinge','pushh','pushv'].includes(e.pat)) b.warm = Engine.ramp(e, b.load); seenPat.add(e.pat); });
+      while (Engine.duration(s) > p.minutes + 3 && s.blocks.some(b => b.sets > 2)) s.blocks.reduce((a, b) => b.sets >= a.sets ? b : a).sets--;
       s.blocks.push(...s.blocks.splice(0, nf));   // les correctifs passent en fin de séance
     }
     s.minutes = Engine.duration(s);
@@ -130,8 +134,51 @@ const Engine = {
   duration(s) {
     let t = 4 * 40;
     s.segs.forEach(x => t += x.sec);
-    s.blocks.forEach(b => t += 45 + b.sets * ((EX[b.ex].unit === 's' ? b.reps : b.reps * 4) + b.rest));
+    s.blocks.forEach(b => t += 45 + (b.warm || []).length * 60 + b.sets * ((EX[b.ex].unit === 's' ? b.reps : b.reps * 4) + b.rest));
     return Math.round(t / 60);
+  },
+
+  /* Séries d'échauffement : deux ou trois paliers avant une charge sérieuse */
+  ramp(e, load) {
+    const lb = e.inc && Math.abs(e.inc / .45359237 % 5) < .01, bar = lb ? 45 * .45359237 : 20, unit = e.eq === 'bb' ? (lb ? 5 * .45359237 : 2.5) : e.inc;
+    if (e.eq === 'bb' ? load < bar * 1.5 : load < 12) return undefined;
+    const out = [], steps = load >= bar * 2.5 ? [[.4, 8], [.6, 5], [.8, 3]] : [[.5, 8], [.75, 4]];
+    steps.forEach(([k, reps]) => { const l = Math.max(e.eq === 'bb' ? bar : unit, Math.floor(load * k / unit) * unit); if (l < load && !out.some(x => x.load === l)) out.push({ load: l, reps }); });
+    return out;
+  },
+  /* Charge maximale estimée sur une répétition (Epley), fiable jusqu'à 12 répétitions environ */
+  e1rm(s) { return s.load ? s.load * (1 + Math.min(s.reps, 12) / 30) : 0; },
+  score(e, s) { return e.inc ? Engine.e1rm(s) : s.reps; },
+  /* Records : meilleure série par exercice. Renvoie ceux battus par ces séries. */
+  records(st, ex, sets, t) {
+    st.best = st.best || {};
+    const e = EX[ex]; if (!e) return null;
+    const s = sets.reduce((a, b) => Engine.score(e, b) > Engine.score(e, a) ? b : a), v = Engine.score(e, s), old = st.best[ex];
+    if (!(v > 0) || (old && v <= old.v + .01)) return null;
+    st.best[ex] = { v, load: s.load || 0, reps: s.reps, t };
+    return old ? { ex, load: s.load || 0, reps: s.reps } : null;
+  },
+  monday(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); },
+  /* Semaines d'affilée avec au moins une séance ; la semaine en cours ne casse jamais la série */
+  streak(hist, now) {
+    const w = new Set((hist || []).map(h => Engine.monday(h.t))); let n = 0, m = Engine.monday(now);
+    if (w.has(m)) n++;
+    for (;;) { m = Engine.monday(m - 36e5 * 24 * 3); if (!w.has(m)) return n; n++; }
+  },
+  /* Séries par muscle sur une période : 1 par série pour un muscle principal, 0,5 pour un secondaire */
+  load(st, since) {
+    const r = {};
+    for (const id in st.log || {}) { const e = EX[id]; if (!e) continue; const [a, b] = musc(e); st.log[id].forEach(x => { if (x.t < since) return; a.forEach(m => r[m] = (r[m] || 0) + x.sets.length); b.forEach(m => r[m] = (r[m] || 0) + x.sets.length / 2); }); }
+    return r;
+  },
+  /* Poids lissé, et rythme en kg par semaine dès que 14 jours sont couverts */
+  trend(w) {
+    if (!w || !w.length) return null;
+    let v = w[0].kg; const pts = w.map((x, i) => { if (i) v += (x.kg - v) * (1 - Math.pow(.9, Math.max(1, (x.t - w[i - 1].t) / 864e5))); return { t: x.t, kg: x.kg, v }; });
+    const last = pts[pts.length - 1], from = pts.filter(x => x.t >= last.t - 28 * 864e5), days = (last.t - from[0].t) / 864e5;
+    let rate = null;
+    if (from.length >= 3 && days >= 14) { const mt = from.reduce((a, x) => a + x.t, 0) / from.length, mk = from.reduce((a, x) => a + x.kg, 0) / from.length; rate = from.reduce((a, x) => a + (x.t - mt) * (x.kg - mk), 0) / from.reduce((a, x) => a + (x.t - mt) ** 2, 0) * 7 * 864e5; }
+    return { pts, now: v, rate };
   },
 
   round(v, inc) { return Math.max(inc, Math.round(v / inc) * inc); },
@@ -174,9 +221,11 @@ const Engine = {
   /* Enregistre une séance terminée ; débloque la variante suivante quand le haut de la plage est tenu. */
   commit(p, st, live) {
     st.log = st.log || {}; st.unlocked = st.unlocked || {};
+    const prs = [];
     live.blocks.forEach(b => {
       if (!b.done || !b.done.length) return;
       const e = EX[b.ex], a = st.log[b.ex] = st.log[b.ex] || [];
+      const pr = Engine.records(st, b.ex, b.done, Date.now()); if (pr) prs.push(pr);
       const prev = a[a.length - 1];
       const full = live.deload && prev ? Math.max(...prev.sets.map(s => s.load || 0)) || null : null;
       a.push({ t: Date.now(), sets: b.done, lo: b.lo, hi: b.hi, reps: b.reps, rest: b.restUsed && b.restUsed.length ? b.restUsed.reduce((x, y) => x + y, 0) / b.restUsed.length : b.rest, deload: !!live.deload, full });
@@ -188,6 +237,7 @@ const Engine = {
     st.count = (st.count || 0) + 1;
     st.hist = st.hist || [];
     st.hist.push({ t: Date.now(), kind: live.kind, min: Math.max(1, Math.round((Date.now() - live.t0) / 60000)), sets: live.blocks.reduce((a, b) => a + (b.done || []).length, 0), vol: live.blocks.reduce((a, b) => a + (b.done || []).reduce((x, s) => x + (s.load || 0) * s.reps, 0), 0) });
+    return prs;
   },
 
   /* Besoins énergétiques : Mifflin-St Jeor, puis ajustement prudent selon les objectifs. */
@@ -201,12 +251,15 @@ const Engine = {
     let adj = share('muscle') * .10 + share('strength') * .05 - share('fat') * .18;
     const protect = (m.age && m.age < 18) || p.noDeficit || (m.weight && m.height && bmi < 18.5);
     if (protect) adj = Math.max(0, adj);
-    const kcal = Math.round(Math.max(tdee * (1 + adj), bmr * 1.1) / 50) * 50;
+    // Ajustement d'après la balance : 150 kcal au plus, et jamais vers le bas en mode protégé
+    const tr = protect ? null : Engine.trend(p.w), goal = (share('muscle') * .0025 + share('strength') * .001 - share('fat') * .005) * w;
+    const fixk = tr && tr.rate != null ? Math.max(-150, Math.min(150, (goal - tr.rate) * 550)) : 0;
+    const kcal = Math.round(Math.max(tdee * (1 + adj) + fixk, bmr * 1.1) / 50) * 50;
     const prot = Math.round(Math.min(w, 24.9 * (h / 100) ** 2 + 10) * (share('muscle') + share('strength') + share('fat') > .4 ? 1.8 : 1.5) / 5) * 5;
     const fat = Math.round(kcal * .28 / 9 / 5) * 5, carb = Math.round((kcal - prot * 4 - fat * 9) / 4 / 5) * 5;
     // Masse grasse relative (Woolcott et Bergman, 2018) : demande taille et tour de taille
     const rfm = m.waist && m.height && sex && !(m.age < 18) ? Math.round((sex === 'm' ? 64 : 76) - 20 * m.height / m.waist) : null;
-    return { bmr: Math.round(bmr), tdee: Math.round(tdee / 10) * 10, kcal, prot, fat, carb, missing, protect: !!protect, rfm: rfm > 3 && rfm < 60 ? rfm : null };
+    return { bmr: Math.round(bmr), tdee: Math.round(tdee / 10) * 10, kcal, prot, fat, carb, missing, protect: !!protect, fixk: Math.round(fixk / 50) * 50, rfm: rfm > 3 && rfm < 60 ? rfm : null };
   },
 
   foodOk(p, id) {
