@@ -24,12 +24,16 @@ const Engine = {
       if (p.caution) kind = { hiit:'aero', pow:'reh', str:'hyp' }[k] || k;
       score[kind] = (score[kind] || 0) + p.goals[g] / tot * GOALS[g][k];
     }
+    // type de corps : un peu moins ou un peu plus de cardio quand l'objectif en contient déjà
+    const mf = { ecto: .75, endo: 1.3 }[p.morpho] || 1; if (mf !== 1) { let sum = 0; for (const k in score) { if (k === 'hiit' || k === 'aero') score[k] *= mf; sum += score[k]; } for (const k in score) score[k] /= sum || 1; }
     const n = p.days, left = { ...score }, out = [];
     const cap = { hiit: Math.min(3, Math.ceil(n / 2)) }, used = {};
     for (let i = 0; i < n; i++) {
       const k = Object.keys(left).filter(k => !(cap[k] && (used[k] || 0) >= cap[k])).sort((a, b) => left[b] - left[a])[0] || 'hyp';
       out.push(k); used[k] = (used[k] || 0) + 1; left[k] = (left[k] || 0) - 1 / n;
     }
+    // des zones choisies demandent des séances de renforcement, même avec un objectif d'endurance
+    if (Engine.zones(p).length) { const need = Math.max(1, Math.floor(n / 2)), seg = k => k === 'hiit' || k === 'aero'; while (out.filter(k => !seg(k)).length < need) { const i = out.findIndex(seg), to = p.caution ? 'reh' : 'hyp'; used[out[i]]--; out[i] = to; used[to] = (used[to] || 0) + 1; } }
     // Évite deux séances identiques d'affilée quand c'est possible
     const pool = [...out].sort((a, b) => used[b] - used[a] || a.localeCompare(b)), res = [];
     const cnt = { ...used };
@@ -76,17 +80,21 @@ const Engine = {
     const ns = s.blocks.length, n0 = {};
     // sans barre ni élastique, le seul tirage vertical est au sol : on garde le tirage horizontal
     const noPull = PL.includes('pullh') && s.kind !== 'cpull' && !Engine.gear(p).some(x => ['bar', 'rings', 'band'].includes(x));
-    for (const pat of PL) {
+    const zp = Engine.zonePats(p, s.kind, turn);
+    for (let pat of [...zp, ...PL]) {
+      const zone = Array.isArray(pat) ? pat[1] : ''; if (zone) pat = pat[0];
       if (noPull && pat === 'pullv') continue;
       const k = s.blocks.length; let e = null;
+      if (zone) { e = Engine.pickZone(p, st, pat, 'cal', turn + s.blocks.length, seen, zone); if (!e) continue; }
       for (let j = 0; j < 4 && !e; j++) { const c = Engine.pick(p, st, pat, 'cal', turn + (n0[pat] || 0) + j); if (c && !seen.has(c.id)) e = c; }
       n0[pat] = (n0[pat] || 0) + 1; if (!e) continue;
       const orig = e.id; if (st.swap && st.swap[e.id] && Engine.usable(p, st, EX[st.swap[e.id]]) && !seen.has(st.swap[e.id])) e = EX[st.swap[e.id]];
       seen.add(e.id);
-      let [sets, lo, hi, rpe, rest] = e.unit === 's' ? [3, 20, 60, 8, 45] : e.pat === 'pullv' && e.eq !== 'body' ? [3, 3, 10, 8, 105] : e.lvl === 3 ? [3, 4, 10, 8, 105] : e.lvl === 2 ? [3, 6, 12, 8, 90] : [3, 8, 15, 8, 75];
+      let [sets, lo, hi, rpe, rest] = e.unit === 's' ? [3, 20, 60, 8, 45] : e.pat === 'pullv' && e.eq !== 'body' ? [3, 3, 10, 8, 105] : e.lvl === 3 ? [3, 4, 10, 8, 105] : e.lvl === 2 ? [3, 6, 12, 8, 90] : e.z ? [3, 12, 20, 8, 60] : [3, 8, 15, 8, 75];
+      if (e.unit !== 's') rest = Engine.restFor(p, rest);
       if (p.caution) rpe = 6; if (deload) { sets = 2; rpe = 6; }
       const t = Engine.target(st, e, { lo, hi, rpe, rest });
-      s.blocks.push({ ex: e.id, orig, sets, lo, hi, rpe, rest, reps: t.reps, load: null, why: deload ? 'deload' : t.why, up: t.up || 0 });
+      s.blocks.push({ ex: e.id, orig, sets, lo, hi, rpe, rest, reps: t.reps, load: null, why: deload ? 'deload' : t.why, up: t.up || 0, ...(zone ? { zone } : {}) });
       if (s.blocks.length > ns + 2 && Engine.duration(s) > p.minutes) { s.blocks.length = k; break; }
     }
     const fx = (st.fixes || [])[0], f = fx && Object.values(EX).find(e => e.pat === fx && !(st.banned || {})[e.id]);
@@ -96,8 +104,28 @@ const Engine = {
     while (Engine.duration(s) > p.minutes + 3 && s.blocks.length > ns + 1) s.blocks.pop();
   },
 
+  /* Zones choisies, et les mouvements qu'elles ajoutent à une séance, à tour de rôle */
+  zones(p) { return p.body && p.body.sex === 'f' ? (p.zones || []).filter(z => ZONES[z]) : []; },
+  zonePats(p, kind, turn) {
+    const z = Engine.zones(p); if (!z.length) return [];
+    const low = ['glute', 'thigh', 'squat', 'hinge'], ok = x => kind[0] !== 'c' || kind === 'cfull' || x === 'core' || (low.includes(x) ? kind === 'clow' : kind === 'cup' || (kind === 'cpush' ? ['pushv', 'pushh', 'arms'] : kind === 'cpull' ? ['pullh', 'pullv', 'arms'] : []).includes(x));
+    const q = []; for (let i = 0; i < 3; i++) z.forEach(k => { const a = ZONES[k].pats.filter(ok); if (a.length) q.push([a[(i + turn) % a.length], k]); });
+    const n = kind === 'str' || kind === 'pow' || p.minutes < 40 ? 1 : p.minutes < 55 ? 2 : 3, out = []; for (let i = 0; i < q.length && out.length < n; i++) { const x = q[(i + turn * n) % q.length]; if (z.length < 2 || !out.some(y => y[1] === x[1]) || i >= z.length) out.push(x); }
+    return out;
+  },
+  /* Un mouvement pour la zone ; si celui prévu manque, un autre de la même zone */
+  pickZone(p, st, pat, kind, seed, seen, zone) { for (const x of [pat, ...ZONES[zone].pats]) { const e = Engine.pickIn(p, st, x, kind, seed, seen); if (e) return e; } return null; },
+  pickIn(p, st, pat, kind, seed, seen) {
+    if (pat !== 'glute' && pat !== 'thigh') { for (let j = 0; j < 6; j++) { const e = Engine.pick(p, st, pat, kind, seed + j); if (e && !seen.has(e.id) && (pat !== 'hinge' || !musc(e)[0].includes('lower-back'))) return e; } return null; }
+    const f = p.gfocus, want = pat === 'thigh' ? ['thigh'] : f === 'side' ? ['side', 'side', 'vol'] : f === 'vol' ? ['vol', 'vol', 'side'] : ['vol', 'side'], all = Object.values(EX).filter(e => e.z && Engine.usable(p, st, e) && e.lvl <= p.level && !seen.has(e.id)), nx = new Set(Object.values(EX).map(e => e.next).filter(Boolean)), tag = want[seed % want.length];
+    let c = all.filter(e => e.z === tag && (!nx.has(e.id) || Object.keys(st.unlocked || {}).some(u => EX[u] && EX[u].next === e.id) || p.level === 3) && !(e.next && ((st.unlocked || {})[e.id] || p.level === 3)));
+    if (!c.length) c = all.filter(e => pat === 'thigh' ? e.z === 'thigh' : e.z !== 'thigh'); if (!c.length) return null;
+    const rank = { db: 0, band: 1, body: 2 }; c.sort((a, b) => rank[a.eq] - rank[b.eq]); return c[Math.floor(seed / want.length) % c.length];
+  },
   usable(p, st, e) { return !!e && Engine.equipOk(p, e) && !(p.caution && (e.impact || e.eq === 'bb')) && !(st.banned || {})[e.id]; },
   /* Exercices du même mouvement que l'on peut mettre à la place */
+  /* Repos selon le type de corps : plus long pour garder la charge, ou plus court pour enchaîner */
+  restFor(p, rest) { return p.caution ? rest : rest + ({ ecto: 15, endo: -15 }[p.morpho] || 0); },
   options(p, st, id) { return Object.values(EX).filter(e => e.pat === EX[id].pat && e.id !== id && Engine.usable(p, st, e) && e.lvl <= p.level + 1); },
   pick(p, st, pat, kind, seed) {
     // un exercice créé par l'utilisateur n'est proposé qu'en remplacement
@@ -138,27 +166,31 @@ const Engine = {
       if (kind === 'hyp' || kind === 'reh') pats.splice(5, 0, 'arms', 'calf');
       const fixes = (st.fixes || []).slice(0, kind === 'reh' ? 3 : 1);
       const seen = new Set();
-      const add = (e, sch) => {
+      const add = (e, sch, zone) => {
         const orig = e && e.id;
         if (e && st.swap && st.swap[e.id] && Engine.usable(p, st, EX[st.swap[e.id]])) e = EX[st.swap[e.id]];
         if (!e || seen.has(e.id)) return; seen.add(e.id);
         let [sets, lo, hi, rpe, rest] = sch;
-        if (!e.inc && kind === 'str') { lo = 6; hi = 12; rest = 120; }   // sans charge : plus de répétitions
+        if (zone) { [sets, lo, hi, rpe, rest] = e.inc ? [3, 8, 12, 8, 75] : [3, 12, 20, 8, 60]; }
+        if ((zone || kind === 'hyp') && e.unit !== 's') rest = Engine.restFor(p, rest);
+        else if (!e.inc && kind === 'str') { lo = 6; hi = 12; rest = 120; }   // sans charge : plus de répétitions
         if (e.unit === 's') { lo = 20; hi = 60; rest = 45; sets = Math.min(sets, 3); }
         if (p.caution) rpe = Math.min(rpe, 6);
         if (deload) { sets = Math.max(2, Math.round(sets * .6)); rpe = Math.min(rpe, 6); }
         const t = Engine.target(st, e, { lo, hi, rpe, rest });
-        s.blocks.push({ ex: e.id, orig, sets, lo, hi, rpe, rest, reps: t.reps, load: deload && t.load ? Engine.round(t.load * .9, e.inc) : t.load, why: deload ? 'deload' : t.why, up: t.up || 0 });
+        s.blocks.push({ ex: e.id, orig, sets, lo, hi, rpe, rest, reps: t.reps, load: deload && t.load ? Engine.round(t.load * .9, e.inc) : t.load, why: deload ? 'deload' : t.why, up: t.up || 0, ...(zone ? { zone } : {}) });
       };
       fixes.forEach(f => add(Object.values(EX).find(e => e.pat === f && !(st.banned || {})[e.id]), SCHEME.reh));
       const nf = s.blocks.length;
-      for (const pat of pats) {   // remplit la durée choisie sans la dépasser
+      const turn = idx + Math.floor((week - 1) / 5), zp = Engine.zonePats(p, kind, turn); pats = [pats[0], ...zp, ...pats.slice(1)];
+      for (let pat of pats) {   // remplit la durée choisie sans la dépasser
         const k = s.blocks.length;
+        if (Array.isArray(pat)) { add(Engine.pickZone(p, st, pat[0], kind, turn + s.blocks.length, seen, pat[1]), base, pat[1]); continue; }
         add(Engine.pick(p, st, pat, kind, same >> 1), pat === 'power' ? SCHEME.pow : kind === 'pow' ? SCHEME.str : base);
         if (s.blocks.length > nf + 3 && Engine.duration(s) > p.minutes) { s.blocks.length = k; break; }
         if (s.blocks.length - nf >= 8) break;
       }
-      if (!deload) for (let n = 0; n < 2; n++) for (const b of s.blocks.slice(nf)) { if (b.sets >= 5) continue; b.sets++; if (Engine.duration(s) > p.minutes) b.sets--; }
+      if (!deload) for (let n = 0; n < 2; n++) for (const b of s.blocks.slice(nf).sort((a, b) => !!b.zone - !!a.zone)) { if (b.sets >= 5) continue; b.sets++; if (Engine.duration(s) > p.minutes) b.sets--; }
       const seenPat = new Set();
       s.blocks.slice(nf).forEach(b => { const e = EX[b.ex]; if (!deload && b.load && !seenPat.has(e.pat) && ['squat','hinge','pushh','pushv'].includes(e.pat)) b.warm = Engine.ramp(e, b.load); seenPat.add(e.pat); });
       while (Engine.duration(s) > p.minutes + 3 && s.blocks.some(b => b.sets > 2)) s.blocks.reduce((a, b) => b.sets >= a.sets ? b : a).sets--;
@@ -312,8 +344,10 @@ const Engine = {
     let tot = 0; for (const g in p.goals) tot += p.goals[g];
     const share = g => (p.goals[g] || 0) / (tot || 1), bmi = w / (h / 100) ** 2;
     let adj = share('muscle') * .10 + share('strength') * .05 - share('fat') * .18;
+    // type de corps : le surplus de départ seulement ; la balance corrige ensuite
+    adj += (share('muscle') * .05 + share('strength') * .03) * ({ ecto: 1, endo: -1 }[p.morpho] || 0);
     const protect = (m.age && m.age < 18) || p.noDeficit || (m.weight && m.height && bmi < 18.5);
-    if (protect) adj = Math.max(0, adj);
+    if (protect) adj = Math.max(0, share('muscle') * .10 + share('strength') * .05 - share('fat') * .18, adj);
     // Ajustement d'après la balance : 150 kcal au plus, et jamais vers le bas en mode protégé
     const tr = protect ? null : Engine.trend(p.w), goal = (share('muscle') * .0025 + share('strength') * .001 - share('fat') * .005) * w;
     const fixk = tr && tr.rate != null ? Math.max(-150, Math.min(150, (goal - tr.rate) * 550)) : 0;

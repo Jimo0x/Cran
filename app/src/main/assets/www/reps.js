@@ -7,6 +7,8 @@ const JOINT = { elbow: [[11, 13, 15], [12, 14, 16]], knee: [[23, 25, 27], [24, 2
 const COUNT = (() => {
   const o = {}, add = (ids, ...v) => ids.split(' ').forEach(i => o[i] = v);
   add('squat_bw goblet back_squat front_squat jump_squat', 'knee', 1, 40, 'stand');
+  add('sumo sumo_db', 'knee', 1, 32, 'stand');
+  add('thrust_chair thrust_db thrust_sl frog_pump', 'hip', 0, 22, 'floor');
   add('split_squat bulgarian lunge_db step_up', 'knee', 1, 35, 'stand', 'min');
   add('rdl_db deadlift rdl_sl', 'hip', 1, 35, 'stand');
   add('bridge bridge_sl hip_thrust fast_bridge', 'hip', 0, 22, 'floor');
