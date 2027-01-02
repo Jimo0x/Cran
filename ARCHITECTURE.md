@@ -89,6 +89,14 @@ Le Play Store interdit ce mode de mise à jour : il faudra le retirer pour une v
 - L'app dit clairement qu'on développe un muscle précis, mais qu'on ne choisit pas où le corps perd sa graisse.
 - `S.p.morpho` (`ecto`, `meso`, `endo`, `none`) : règle le repos (± 15 s), la part de cardio quand l'objectif en contient, et le surplus calorique de départ (jamais vers le bas en mode protégé). Les études ne montrent pas que le type de corps prédit la réponse à l'entraînement : les réglages sont donc petits, et les séances et la balance prennent le relais.
 
+## Salle de sport, depuis la version 3.6
+
+- Pour le type « sport », la question `where` (`home` ou `gym`) suit le type. En salle, `Engine.gear` donne tout le matériel et la question du matériel disparaît.
+- `gym(...)` (`data.js`) déclare 45 exercices proposés seulement en salle : machines (`mach`), poulies (`cable`), barres et haltères avec banc. `sub` précise le muscle (quad, ham, side, rear, bi, tri) et sert aussi aux remplacements.
+- `SPLIT` et `Engine.gymSplit` : corps entier jusqu'à 2 séances de renforcement (3 pour un débutant), puis haut et bas, ou poussée, tirage et jambes. Une zone fessiers, cuisses ou silhouette donne plus de jours de jambes.
+- `Engine.gymSession` : grands mouvements, puis isolation. Débutant : mouvements guidés d'abord. Ensuite : charges libres d'abord, machines pour finir. Les exercices changent toutes les 5 semaines.
+- Endurance et HIIT se font sur tapis, vélo ou rameur (`s.cardio`, `mc` dans les intervalles), sans sauts.
+
 ## Design, depuis la version 3.3
 
 Un fond neutre, du blanc et un seul bleu, celui du logo d'origine. Pas de forme décorative. La signature est la barre chargée : elle forme le logo et montre la semaine, un disque par séance faite. Une seule question par écran, y compris l'effort ressenti après une série.
