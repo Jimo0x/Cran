@@ -9,6 +9,13 @@ const COUNT = (() => {
   add('squat_bw goblet back_squat front_squat jump_squat', 'knee', 1, 40, 'stand');
   add('sumo sumo_db', 'knee', 1, 32, 'stand');
   add('thrust_chair thrust_db thrust_sl frog_pump', 'hip', 0, 22, 'floor');
+  add('smith_squat hack_squat', 'knee', 1, 40, 'stand');
+  add('rdl_bb pull_through', 'hip', 1, 35, 'stand');
+  add('incline_bb incline_db bench_db', 'elbow', 1, 32, 'floor');
+  add('press_seat shoulder_m', 'elbow', 0, 35, 'any');
+  add('hammer curl_cable curl_incl preacher lat_pull lat_close row_cable row_m face_cable', 'elbow', 1, 32, 'any');
+  add('pushdown', 'elbow', 0, 35, 'stand');
+  add('pull_assist', 'elbow', 1, 38, 'hang');
   add('split_squat bulgarian lunge_db step_up', 'knee', 1, 35, 'stand', 'min');
   add('rdl_db deadlift rdl_sl', 'hip', 1, 35, 'stand');
   add('bridge bridge_sl hip_thrust fast_bridge', 'hip', 0, 22, 'floor');

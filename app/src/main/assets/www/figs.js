@@ -12,6 +12,8 @@ const Fig = (() => {
   const sq = (H1, H2, o) => P([-26, 50], 34, H1, H2 || H1, ...stand, o);
   const chair = x => ({ k: 'chair', x }), F = 'floor';
   const top = (o) => P([-6.3, 42.7], 68, [46, 4], [46, 4], [-88, 10], [-88, 10], { toe: 1, ...o });
+  // machines : ms = siège (hanche en x, y ; dossier incliné de t degrés, null sans dossier), ln = montant
+  const ms = (x, y, t) => ({ k: 'mseat', x, y, t }), ln = (a, b, w) => ({ k: 'ln', a, b, w });
   // d : durée d'un cycle ; f : poses avec leur instant (0 à 1) ; p : accessoires ; b : objet tenu
   const M = {
     squat_bw: { d: 3, f: [st(up), sq(s(54, -2))] },
@@ -89,6 +91,48 @@ const Fig = (() => {
     sumo: { d: 3, front: 1, f: [P([0, 84], 0, s(-4, -30), s(4, -30), [-32, 6], [32, 6]), P([0, 48], 0, s(-4, -30), s(4, -30), [-40, 6], [40, 6])] },
     inner_thigh: { d: 2.8, f: [P([0, 15], -90, [-84, 8], [-20, 6], [86, 8], [36, 6]), P([0, 15], -90, [-84, 8], [-20, 6], [82, 36], [36, 6])] },
     heel_tap: { d: 2.4, f: [P([0, 15], -72, [30, 8], [8, 8], [46, 6], [52, 6]), P([0, 15], -72, [8, 8], [30, 8], [46, 6], [52, 6])] },
+    leg_press: { d: 3, pad: 1, plate: 45, p: [ms(-30, 30, null), ln([-20, 6], [80, 106], 5)], f: [P([-30, 32], -46, [-16, 24], [-16, 24], [30, 88], [30, 88]), P([-30, 32], -46, [-16, 24], [-16, 24], [6, 64], [6, 64])] },
+    hack_squat: { d: 3.2, pad: 1, yoke: 1, p: [ln([8, 0], [-52, 190], 5)], f: [P([-8, 88], -17, s(14, 4), s(14, 4), [20, 10], [26, 10], { flat: 1 }), P([6, 48], -17, s(14, 4), s(14, 4), [20, 10], [26, 10], { flat: 1 })] },
+    smith_squat: { d: 3.4, b: 'back', p: [ln([-7, 0], [-7, 204], 5)], f: [P([2, 92], 0, s(2, -4), s(2, -4), [14, 6], [22, 6]), P([-22, 50], 27, s(2, -4), s(2, -4), [14, 6], [22, 6])] },
+    leg_ext: { d: 2.8, roll: 'front', p: [ms(-26, 62, 12), ln([12, 46], [12, 0], 5)], f: [P([-26, 62], -12, [-22, 48], [-22, 48], [20, 18], [20, 18]), P([-26, 62], -12, [-22, 48], [-22, 48], [60, 68], [60, 68])] },
+    leg_curl_sit: { d: 2.8, roll: 'back', p: [ms(-26, 62, 12), ln([12, 46], [12, 0], 5), ln([10, 78], [26, 78], 9)], f: [P([-26, 62], -12, [20, 88], [20, 88], [60, 58], [60, 58], { flat: 1 }), P([-26, 62], -12, [20, 88], [20, 88], [4, 24], [4, 24], { flat: 1 })] },
+    leg_curl: { d: 2.8, roll: 'back', p: [ln([-46, 40], [66, 40], 9), ln([-34, 0], [-34, 36], 6), ln([52, 0], [52, 36], 6)], f: [P([0, 58], 90, [62, 30], [62, 30], [-88, 52], [-88, 52], { toe: 2 }), P([0, 58], 90, [62, 30], [62, 30], [-52, 96], [-52, 96], { toe: 2 })] },
+    rdl_bb: { d: 3.4, b: 'bar', f: [st(s(10, -54)), P([-24, 86], 68, s(-2, -55), s(-2, -55), ...stand)] },
+    pull_through: { d: 3, b: 'cable', p: [{ k: 'post', x: -104, y: 16, col: 1 }], f: [P([-24, 86], 64, [-24, 56], [-24, 56], ...stand), st(s(4, -56))] },
+    back_ext45: { d: 3, p: [ln([-4, 52], [18, 74], 10), ln([6, 54], [6, 0], 6), ln([-70, 4], [-48, 4], 6), ln([-60, 4], [6, 30], 5)], f: [P([2, 78], 128, s(6, 12), s(6, 12), [-58, 16], [-58, 16], { toe: 1 }), P([2, 78], 48, s(18, -8), s(18, -8), [-58, 16], [-58, 16], { toe: 1 })] },
+    calf_m: { d: 2.2, yoke: 1, p: [{ k: 'box', x: 8, h: 12 }, ln([-46, 0], [-46, 190], 6)], f: [P([0, 99], 0, s(16, 6), s(16, 6), [-3, 14], [5, 14]), P([2, 108], 0, s(16, 6), s(16, 6), [-1, 22], [7, 22], { toe: 3 })] },
+    calf_seat: { d: 2.2, roll: 'knee', p: [ms(-24, 52, null), { k: 'box', x: 24, h: 10 }], f: [P([-24, 52], 4, s(36, -30), s(36, -30), [18, 16], [22, 16]), P([-24, 52], 4, s(36, -24), s(36, -24), [18, 28], [22, 28], { toe: 3 })] },
+    kick_cable: { d: 2.6, b: 'ankle', p: [{ k: 'post', x: 96, y: 12, col: 1 }], f: [P([0, 92], 14, s(50, -14), s(50, -14), [-6, 10], [0, 6]), P([2, 92], 20, s(46, -12), s(46, -12), [-62, 38], [0, 6])] },
+    abductor_m: { d: 2.6, front: 1, p: [{ k: 'back', h: 42 }], f: [P([0, 56], 0, s(-10, -44), s(10, -44), [-12, 14], [12, 14]), P([0, 56], 0, s(-10, -44), s(10, -44), [-50, 18], [50, 18])] },
+    adductor_m: { d: 2.6, front: 1, p: [{ k: 'back', h: 42 }], f: [P([0, 56], 0, s(-10, -44), s(10, -44), [-50, 18], [50, 18]), P([0, 56], 0, s(-10, -44), s(10, -44), [-12, 14], [12, 14])] },
+    chest_press: { d: 2.8, b: 'grip', arm: [30, 186], p: [ms(-34, 52, 8), ln([-74, 0], [-74, 186], 5), ln([-74, 186], [30, 186], 5)], f: [P([-34, 52], -8, s(14, -14), s(14, -14), [12, 6], [18, 6]), P([-34, 52], -8, s(56, -10), s(56, -10), [12, 6], [18, 6])] },
+    incline_bb: { d: 2.8, b: 'bar', p: [ms(-6, 46, 48)], f: [P([-6, 46], -48, s(6, 16), s(6, 16), [36, 6], [42, 6]), P([-6, 46], -48, s(2, 57), s(2, 57), [36, 6], [42, 6])] },
+    bench_db: { d: 2.8, b: 'db', p: [{ k: 'bench' }], f: [P([0, 48], -90, [-46, 65], [-46, 65], [44, 6], [50, 6]), P([0, 48], -90, [-52, 104], [-52, 104], [44, 6], [50, 6])] },
+    pec_deck: { d: 2.8, front: 1, b: 'grip', p: [{ k: 'back', h: 42 }], f: [P([0, 56], 0, s(-66, -2), s(66, -2), [-16, 6], [16, 6]), P([0, 56], 0, s(-8, -6), s(8, -6), [-16, 6], [16, 6])] },
+    fly_cable: { d: 2.8, front: 1, b: 'cable2', p: [{ k: 'post', x: -104, y: 176, col: 1 }, { k: 'post', x: 104, y: 176, col: 1 }], f: [P([0, 92], 0, s(-62, 10), s(62, 10), [-12, 6], [12, 6]), P([0, 92], 0, s(-6, -30), s(6, -30), [-12, 6], [12, 6])] },
+    shoulder_m: { d: 2.8, b: 'grip', p: [ms(-12, 52, 4), ln([-58, 0], [-58, 196], 5)], arm: [-58, 150], f: [P([-12, 52], -4, s(20, 6), s(20, 6), [30, 6], [36, 6]), P([-12, 52], -4, s(10, 56), s(10, 56), [30, 6], [36, 6])] },
+    press_seat: { d: 2.8, b: 'db', p: [ms(-12, 52, 8)], f: [P([-12, 52], -8, s(16, 6), s(16, 6), [30, 6], [36, 6]), P([-12, 52], -8, s(4, 57), s(4, 57), [30, 6], [36, 6])] },
+    lat_cable: { d: 2.8, front: 1, b: 'cable1', p: [{ k: 'post', x: 100, y: 14, col: 1 }], f: [P([0, 93], 0, s(-6, -56), s(12, -48), [-9, 6], [9, 6]), P([0, 93], 0, s(-68, -2), s(12, -48), [-9, 6], [9, 6])] },
+    lat_db: { d: 2.8, front: 1, b: 'db', p: [{ k: 'seat', x: 0, h: 42 }], f: [P([0, 56], 0, s(-20, -50), s(20, -50), [-14, 6], [14, 6]), P([0, 56], 0, s(-68, -2), s(68, -2), [-14, 6], [14, 6])] },
+    face_cable: { d: 2.4, b: 'cable', p: [{ k: 'post', x: 108, y: 160, col: 1 }], f: [st(s(52, 8)), st(s(14, 20))] },
+    lat_pull: { d: 2.8, b: 'cable', grip: 1, p: [ms(-14, 52, null), ln([10, 74], [34, 74], 10), ln([22, 74], [22, 0], 5), ln([72, 0], [72, 202], 5), ln([72, 202], [0, 202], 5), { k: 'post', x: 0, y: 198 }], f: [P([-14, 52], -4, s(14, 56), s(14, 56), [32, 6], [38, 6]), P([-14, 52], -14, s(22, 0), s(22, 0), [32, 6], [38, 6])] },
+    pull_assist: { d: 3, kneel: 1, p: [{ k: 'pull' }, ln([-64, 0], [-64, 196], 5)], f: [P([0, 85], 0, [6, 194], [6, 194], [-44, 43], [-44, 43], { toe: 2 }), P([-4, 116], -4, [6, 194], [6, 194], [-48, 74], [-48, 74], { toe: 2 })] },
+    straight_arm: { d: 2.8, b: 'cable', grip: 1, p: [{ k: 'post', x: 92, y: 196, col: 1 }], f: [P([-6, 91], 20, s(46, 32), s(46, 32), ...stand), P([-2, 92], 10, s(6, -57), s(6, -57), ...stand)] },
+    row_cable: { d: 2.8, b: 'cable', grip: 1, p: [ln([-52, 24], [-8, 24], 9), ln([-30, 0], [-30, 22], 6), ln([56, 8], [62, 46], 7), { k: 'post', x: 104, y: 60, col: 1 }], f: [P([-34, 38], 14, s(54, -14), s(54, -14), [48, 28], [48, 28], { flat: 1 }), P([-34, 38], -5, s(14, -28), s(14, -28), [48, 28], [48, 28], { flat: 1 })] },
+    row_m: { d: 2.8, b: 'grip', arm: [80, 130], p: [ms(-28, 52, null), ln([-2, 74], [-2, 104], 10), ln([-2, 86], [80, 86], 5), ln([80, 0], [80, 170], 6)], f: [P([-28, 52], 6, s(56, -8), s(56, -8), [18, 6], [24, 6]), P([-28, 52], 4, s(12, -26), s(12, -26), [18, 6], [24, 6])] },
+    curl_cable: { d: 2.4, b: 'cable', grip: 1, p: [{ k: 'post', x: 84, y: 12, col: 1 }], f: [st(s(14, -54)), st(s(24, -6))] },
+    preacher: { d: 2.6, b: 'grip', p: [ms(-30, 52, null), ln([-2, 92], [22, 62], 10), ln([10, 76], [10, 0], 6)], f: [P([-30, 52], 12, s(42, -38), s(42, -38), [12, 6], [18, 6]), P([-30, 52], 12, s(24, 6), s(24, 6), [12, 6], [18, 6])] },
+    curl_incl: { d: 2.6, b: 'db', p: [ms(0, 52, 34)], f: [P([0, 52], -34, s(0, -57), s(0, -57), [42, 6], [48, 6]), P([0, 52], -34, s(22, -6), s(22, -6), [42, 6], [48, 6])] },
+    pushdown: { d: 2.4, b: 'cable', grip: 1, p: [{ k: 'post', x: 74, y: 196, col: 1 }], f: [P([-4, 92], 8, s(26, -10), s(26, -10), ...stand), P([-4, 92], 8, s(12, -56), s(12, -56), ...stand)] },
+    tri_over: { d: 2.6, b: 'cable', p: [{ k: 'post', x: -100, y: 120, col: 1 }], f: [P([0, 90], 16, s(-18, 22), s(-18, 22), [-18, 8], [18, 6]), P([0, 90], 16, s(22, 52), s(22, 52), [-18, 8], [18, 6])] },
+    skull: { d: 2.6, b: 'bar', p: [{ k: 'bench' }], f: [P([0, 48], -90, [-56, 104], [-56, 104], [44, 6], [50, 6]), P([0, 48], -90, [-88, 76], [-88, 76], [44, 6], [50, 6])] },
+    crunch_cable: { d: 2.6, b: 'cable', p: [{ k: 'post', x: 74, y: 196, col: 1 }], f: [P([-20, 50], 18, s(16, 20), s(16, 20), [-64, 8], [-64, 8], { toe: 2 }), P([-22, 48], 84, s(22, -6), s(22, -6), [-64, 8], [-64, 8], { toe: 2, rd: 10 })] },
+    woodchop: { d: 2.6, b: 'cable', p: [{ k: 'post', x: -100, y: 190, col: 1 }], f: [P([0, 92], -6, s(-30, 44), s(-30, 44), [-16, 6], [18, 6]), P([0, 88], 12, s(40, -34), s(40, -34), [-16, 6], [18, 6])] },
+    ab_wheel: { d: 3, wheel: 1, f: [P([0, 50], 62, [50, 20], [50, 20], [-44, 8], [-44, 8], { toe: 2 }), P([22, 42], 84, [108, 18], [108, 18], [-44, 8], [-44, 8], { toe: 2 })] },
+    box_jump: { d: 2.4, p: [{ k: 'box', x: 50, h: 36 }], f: [[0, P([-52, 90], 0, s(6, -50), s(6, -50), [-52, 6], [-46, 6])], [.25, P([-66, 62], 40, s(-36, -36), s(-36, -36), [-52, 6], [-46, 6])], [.45, P([0, 130], 10, s(30, 40), s(30, 40), [14, 60], [20, 60], { point: 1 })], [.62, P([36, 92], 30, s(44, -6), s(44, -6), [44, 42], [52, 42])], [.8, P([48, 128], 0, s(6, -50), s(6, -50), [44, 42], [52, 42])], [1, P([-52, 90], 0, s(6, -50), s(6, -50), [-52, 6], [-46, 6])]] },
+    tread: { d: .72, p: [ln([-60, 0], [58, 0], 9), ln([58, 0], [70, 118], 5), ln([70, 118], [46, 112], 6)], f: [P([0, 92], 8, s(-24, -30), s(26, -20), [32, 16], [-52, 36], { point: 1 }), P([0, 96], 8, s(2, -44), s(2, -44), [-8, 10], [-14, 50]), P([0, 92], 8, s(26, -20), s(-24, -30), [-52, 36], [32, 16], { point: 1 }), P([0, 96], 8, s(2, -44), s(2, -44), [-14, 50], [-8, 10])] },
+    bike: { d: 1, p: [ln([-26, 84], [-4, 84], 8), ln([-14, 82], [2, 28], 5), ln([2, 28], [58, 24], 5), ln([58, 24], [50, 112], 5), ln([50, 112], [36, 114], 6), ln([-34, 0], [74, 0], 6), ln([2, 28], [2, 0], 5), { k: 'wheel', x: 58, y: 26, r: 22 }], f: [P([-14, 96], 34, [38, 118], [38, 118], [2, 44], [2, 12], { flat: 1 }), P([-14, 96], 34, [38, 118], [38, 118], [18, 28], [-14, 28], { flat: 1 }), P([-14, 96], 34, [38, 118], [38, 118], [2, 12], [2, 44], { flat: 1 }), P([-14, 96], 34, [38, 118], [38, 118], [-14, 28], [18, 28], { flat: 1 })] },
+    rower: { d: 2.2, b: 'cable', grip: 1, p: [ln([-84, 16], [70, 16], 6), ln([-78, 0], [-78, 14], 5), ln([62, 0], [62, 14], 5), { k: 'wheel', x: 84, y: 34, r: 24 }, { k: 'post', x: 84, y: 40 }], f: [[0, P([-4, 32], 26, s(52, -14), s(52, -14), [46, 26], [46, 26], { flat: 1 })], [.45, P([-40, 32], -14, s(18, -26), s(18, -26), [46, 26], [46, 26], { flat: 1 })], [.55, P([-40, 32], -14, s(18, -26), s(18, -26), [46, 26], [46, 26], { flat: 1 })], [1, P([-4, 32], 26, s(52, -14), s(52, -14), [46, 26], [46, 26], { flat: 1 })]] },
     // calisthénie
     hang: { d: 4, p: [{ k: 'pull' }], f: [P([0, 83], 0, [6, 194], [6, 194], [-5, 2], [-1, 2], { point: 1 }), P([0, 89], 0, [6, 194], [6, 194], [-5, 6], [-1, 6], { point: 1 })] },
     aussie: { d: 2.8, p: [{ k: 'low', y: 100 }], f: [P([14, 31], -75, [-34, 100], [-34, 100], [98, 7], [98, 7], { flat: 1 }), P([8, 50], -62, [-34, 100], [-34, 100], [90, 7], [90, 7], { flat: 1 })] },
@@ -210,6 +254,7 @@ const Fig = (() => {
   Object.entries({ push_wide: 'pushup', push_diamond: 'push_close', w_push: 'pushup', w_squat: 'squat_bw', w_dip: 'dip_bar', w_pull: 'pullup', pull_wide: 'pullup', pull_band: 'pullup', commando: 'chinup', scap_pull: 'hang' }).forEach(([a, b]) => M[a] = { ...M[b], ...(a === 'scap_pull' ? { d: 2 } : {}) });
   M.dragon_neg = { ...M.dragon_flag, d: 5 }; M.pull_one_neg = { ...M.pull_one, d: 5, f: [[0, M.pull_one.f[1]], [.8, M.pull_one.f[0]], [1, M.pull_one.f[1]]] };
   const { b: _b, ...thrust } = M.hip_thrust; M.thrust_chair = thrust; M.thrust_db = { ...thrust, b: 'db1', f: thrust.f }; M.sumo_db = { ...M.sumo, b: 'db1', f: M.sumo.f.map(p => ({ ...p, H: [s(4, -54), s(-4, -54)] })) }; M.pallof = M.press_band;
+  M.incline_db = { ...M.incline_bb, b: 'db' }; M.lat_close = { ...M.lat_pull }; M.hammer = M.curl_db; M.thrust_m = { ...M.hip_thrust, b: 'belt' }; M.knee_chair = { ...M.para_knee, pad: 1 }; M.rear_m = { ...M.pec_deck, f: [M.pec_deck.f[1], M.pec_deck.f[0]] };
   const BAD = {
     lean: f => [f[0], mv(f[1], { h: [f[1].h[0] - 6, f[1].h[1] + 6], t: f[1].t + 34 })],
     half: f => [f[0], half(f[0], f[1], .42)],
@@ -248,7 +293,13 @@ const Fig = (() => {
     const ln = (a, b, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); };
     // sol et accessoires
     ln([-112, -2], [112, -2], 3, c.floor);
+    const bk = (h, r, n) => { const u = [Math.sin(r), Math.cos(r)], o = [-Math.cos(r) * 18, Math.sin(r) * 18]; ln([h[0] + o[0] + u[0] * 2, h[1] + o[1] + u[1] * 2], [h[0] + o[0] + u[0] * n, h[1] + o[1] + u[1] * n], 9, c.gear); };
     (m.p || []).forEach(p => {
+      if (p.k === 'ln') ln(p.a, p.b, p.w || 5, c.gear);
+      if (p.k === 'mseat') { ln([p.x - 14, p.y - 17], [p.x + 30, p.y - 17], 9, c.gear); ln([p.x + 6, p.y - 19], [p.x + 6, 0], 6, c.gear); if (p.t != null) bk([p.x, p.y], -p.t * Math.PI / 180, 62); }
+      if (p.k === 'back') { g.fillStyle = c.gear; g.beginPath(); g.roundRect(-16, p.h + 4, 32, 74, 8); g.fill(); ln([-24, p.h], [24, p.h], 9, c.gear); ln([0, 0], [0, p.h], 6, c.gear); }
+      if (p.k === 'wheel') { g.strokeStyle = c.gear; g.lineWidth = 5; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.stroke(); }
+      if (p.k === 'post' && p.col) { const o = p.x < 0 ? -6 : 6; ln([p.x + o, 0], [p.x + o, 200], 6, c.gear); }
       if (p.k === 'chair') { const x = p.x; ln([x - 15, 0], [x - 15, p.r ? 46 : 92], 5, c.gear); if (p.r) ln([x + 15, 46], [x + 15, 92], 5, c.gear); ln([x + 15, 0], [x + 15, 44], 5, c.gear); ln([x - 16, 44], [x + 17, 44], 7, c.gear); }
       if (p.k === 'box') { g.fillStyle = c.gear; g.beginPath(); g.roundRect(p.x - 22, 0, 44, p.h, 4); g.fill(); }
       if (p.k === 'seat') { ln([p.x - 18, p.h], [p.x + 16, p.h], 8, c.gear); ln([p.x - 15, 0], [p.x - 15, p.h], 5, c.gear); ln([p.x + 13, 0], [p.x + 13, p.h], 5, c.gear); }
@@ -261,11 +312,13 @@ const Fig = (() => {
       if (p.k === 'wall') { ln([p.x, 0], [p.x, 204], 7, c.gear); }
       if (p.k === 'post') { g.fillStyle = c.gear; g.beginPath(); g.arc(p.x, p.y, 6, 0, 7); g.fill(); }
     });
+    let knee, ankle; const cabs = (m.p || []).filter(p => p.k === 'post'), wire = (a, b) => ln(a, b, 2, c.gear);
     const post = (m.p || []).find(p => p.k === 'post');
     const hip = q.h, sh = q.sh, ax = [Math.sin(q.r), Math.cos(q.r)], fw = [Math.cos(q.r), -Math.sin(q.r)], off = m.front ? 7 : 0;
     const hipN = i => m.front ? [hip[0] + (i ? off : -off), hip[1]] : hip, shN = i => m.front ? [sh[0] + (i ? 15 : -15), sh[1] - 4] : [sh[0] - ax[0] * 5, sh[1] - ax[1] * 5];
+    if (m.pad) bk(hip, q.r, 64);
     function legD(i) {
-      const [kn, an] = ik(hipN(i), q.A[i], L.thigh, L.shin, leg[i]), far = i === 1 && !m.front, sk = far ? c.skin2 : c.skin, pt = far ? c.pant2 : c.pant;
+      const [kn, an] = ik(hipN(i), q.A[i], L.thigh, L.shin, leg[i]); if (!i) { knee = kn; ankle = an; } const far = i === 1 && !m.front, sk = far ? c.skin2 : c.skin, pt = far ? c.pant2 : c.pant;
       cap(kn, an, 7.5 * bf, 5, X.long ? pt : sk); cap(hipN(i), kn, 11.5 * bf, 8 * bf, pt); cap(kn, [lerp(kn[0], an[0], .2), lerp(kn[1], an[1], .2)], 8 * bf, 7.4 * bf, pt);
       let d = [1, 0]; const shin = [an[0] - kn[0], an[1] - kn[1]], n = Math.hypot(...shin) || 1, perp = [-shin[1] / n, shin[0] / n];
       if (m.front) d = [i ? .5 : -.5, -.25]; else if (q.toe === 1) d = [.25, -.9]; else if (q.toe === 3) d = [.8, -.75]; else if (q.toe === 2 || (q.heel && ((q.heel === 1) === (i === 1)))) d = q.toe === 2 ? [-.95, -.2] : [.7, -.65]; else if (q.flat) d = [.9, .2]; else if (an[1] > 14) d = q.point ? [perp[0] * .6 + shin[0] / n * .7, perp[1] * .6 + shin[1] / n * .7] : perp;
@@ -283,6 +336,7 @@ const Fig = (() => {
     const disc = h => { g.fillStyle = PL[0]; g.beginPath(); g.arc(h[0], h[1], 23, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2.5; g.beginPath(); g.arc(h[0], h[1], 16, 0, 7); g.stroke(); g.fillStyle = '#DDE3E8'; g.beginPath(); g.arc(h[0], h[1], 5, 0, 7); g.fill(); };
     const fh = armD(1); if (m.b === 'db') db(fh);
     if (m.b === 'band' && post) ln([post.x, post.y], fh, 2.5, PL[2]);
+    if (m.b === 'cable' && post) wire([post.x, post.y], fh); if (m.b === 'cable2') wire([cabs[1].x, cabs[1].y], fh);
     if (m.b === 'foot') ln([7, 3], fh, 2.5, PL[2]);
     legD(1);
     // tête et cou
@@ -304,6 +358,12 @@ const Fig = (() => {
       }
     }
     legD(0);
+    const pad = (x, y, r = 8) => { g.fillStyle = c.gear; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    if (m.roll) { const u = [ankle[0] - knee[0], ankle[1] - knee[1]], n = Math.hypot(...u) || 1, w = [-u[1] / n, u[0] / n]; if (m.roll === 'knee') pad(knee[0], knee[1] + 16); else { const k = m.roll === 'front' ? 13 : -13; pad(ankle[0] - u[0] / n * 8 + w[0] * k, ankle[1] - u[1] / n * 8 + w[1] * k); } }
+    if (m.b === 'belt') cap([hip[0] + fw[0] * 20 - 4, hip[1] + 15], [hip[0] + fw[0] * 20 + 4, hip[1] + 15], 8, 8, c.gear);
+    if (m.kneel) ln([knee[0] - 34, knee[1] - 13], [knee[0] + 10, knee[1] - 13], 9, c.gear);
+    if (m.plate) { const r = m.plate * Math.PI / 180, x = ankle[0] + Math.cos(r) * 10, y = ankle[1] + Math.sin(r) * 10; ln([x + Math.sin(r) * 30, y - Math.cos(r) * 30], [x - Math.sin(r) * 30, y + Math.cos(r) * 30], 9, c.gear); }
+    if (m.b === 'ankle' && post) wire([post.x, post.y], ankle);
     // buste
     const br = 1 + (q.br || 0) * .05, wa = [lerp(hip[0], sh[0], .3), lerp(hip[1], sh[1], .3)], ch = [sh[0] - ax[0] * 9, sh[1] - ax[1] * 9];
     if (m.front) { g.fillStyle = c.top; g.beginPath(); const hw = 19 * (X.broad || 1) * bf; g.roundRect(sh[0] - hw, hip[1], hw * 2, L.torso + 2, 11); g.fill(); cap([hip[0] - 7 * bf, hip[1] + 2], [hip[0] + 7 * bf, hip[1] + 2], 10.5 * bf, 10.5 * bf, c.pant); }
@@ -315,7 +375,7 @@ const Fig = (() => {
     if (m.b === 'back') disc([sh[0] - fw[0] * 9 + ax[0] * 1, sh[1] - fw[1] * 9 + ax[1] * 1]);
     if (m.b === 'hip') disc([hip[0] + fw[0] * 16, hip[1] - fw[1] * 0 + 14]);
     const nh = armD(0); if (m.b === 'foot') ln([3, 3], nh, 3, PL[2]);
-    if (m.b === 'db' || m.b === 'db1') db(nh); if (m.b === 'bar') disc(nh); if (m.b === 'band' && post) ln([post.x, post.y], nh, 3, PL[2]);
+    if (m.b === 'db' || m.b === 'db1') db(nh); if (m.b === 'bar') disc(nh); if ((m.b === 'cable' || m.b === 'cable1') && post) wire([post.x, post.y], nh); if (m.b === 'cable2') wire([cabs[0].x, cabs[0].y], nh); if (m.arm) ln(m.arm, nh, 5, c.gear); if (m.grip || m.b === 'grip' || m.arm) { g.fillStyle = '#3B4650'; [nh, ...(m.front ? [fh] : [])].forEach(h => { g.beginPath(); g.arc(h[0], h[1], 5.5, 0, 7); g.fill(); }); } if (m.wheel) { g.strokeStyle = PL[1]; g.lineWidth = 5; g.beginPath(); g.arc(nh[0], Math.max(13, nh[1] - 4), 13, 0, 7); g.stroke(); } if (m.yoke) cap([sh[0] - 10, sh[1] + 10], [sh[0] + 12, sh[1] + 10], 5, 5, c.gear); if (m.b === 'band' && post) ln([post.x, post.y], nh, 3, PL[2]);
   }
   // Sur un fond coloré, le haut passe en blanc
   const W2 = { top: '#FFFFFF', top2: '#CDD0EA', floor: 'rgba(255,255,255,.5)', gear: '#D9DBF0', veil: '#FFB15C', veil2: '#E08A2C', pant: '#15173A', pant2: '#0C0D26' }, LOOK = { str: W2, hyp: { ...W2, pant: '#14163F' }, aero: W2, work: W2, rest: W2, hiit: { ...W2, pant: '#FF9A2E', pant2: '#C96F12', hair: '#4A332A' }, reh: {}, pow: { top: '#3B3FC4', top2: '#2C2F9A', floor: 'rgba(26,27,58,.35)' }, warm: { top: '#3B3FC4', top2: '#2C2F9A', floor: 'rgba(26,27,58,.35)' } };
