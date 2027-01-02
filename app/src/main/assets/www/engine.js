@@ -46,9 +46,59 @@ const Engine = {
     return res;
   },
 
-  gear(p) { return p.type === 'cali' ? (p.place === 'home' ? [] : p.gear || []) : p.equip || []; },
+  // En salle, tout le matériel est là
+  isGym(p) { return p.type !== 'cali' && p.where === 'gym'; },
+  gear(p) { return Engine.isGym(p) ? ['mach', 'cable', 'db', 'bb', 'bar', 'para'] : p.type === 'cali' ? (p.place === 'home' ? [] : p.gear || []) : p.equip || []; },
   // En calisthénie : poids du corps, barres et élastique seulement. Ailleurs : pas d'exercice réservé à la calisthénie.
-  equipOk(p, e) { const c = p.type === 'cali'; return (e.eq === 'body' || Engine.gear(p).includes(e.eq)) && (!e.req || Engine.gear(p).includes(e.req)) && (c ? !['db', 'bb'].includes(e.eq) : !e.cali); },
+  equipOk(p, e) { const c = p.type === 'cali', g = Engine.isGym(p); if (e.gym && !g) return false; return (e.eq === 'body' || Engine.gear(p).includes(e.eq)) && (!e.req || Engine.gear(p).includes(e.req)) && (c ? !['db', 'bb'].includes(e.eq) : !e.cali || (g && ['dip_bar', 'pull_wide', 'toes_bar'].includes(e.id))); },
+  /* En salle : corps entier, haut et bas, ou poussée, tirage et jambes, selon le nombre de séances de renforcement */
+  gymSplit(p, n) {
+    if (p.caution || n <= 1) return Array(n).fill('full');
+    const legs = Engine.zones(p).some(z => ['glutes', 'thighs', 'shape'].includes(z));
+    if (legs) return [[], ['full'], ['low', 'full'], ['low', 'up', 'low'], ['low', 'up', 'low', 'full'], ['low', 'up', 'low', 'up', 'low'], ['low', 'push', 'low', 'pull', 'low', 'up']][n];
+    return n === 2 || (n === 3 && p.level === 1) ? Array(n).fill('full') : [[], [], [], ['push', 'pull', 'low'], ['up', 'low', 'up', 'low'], ['push', 'pull', 'low', 'up', 'low'], ['push', 'pull', 'low', 'push', 'pull', 'low']][n];
+  },
+  gymPick(p, st, pat, seed, seen, kind) {
+    const [a, sub] = pat.split(':'), lv = p.level, all = Object.values(EX).filter(e => e.pat === a && !e.custom && (!sub || e.sub === sub) && Engine.usable(p, st, e) && e.lvl <= lv && !seen.has(e.id));
+    // sans charge, seulement quand c'est un vrai exercice de salle (gainage, sauts, tractions, dips)
+    let c = all.filter(e => e.gym || e.inc || (lv > 1 && (e.eq === 'bar' || e.eq === 'para')) || a === 'power' || (a === 'core' && e.eq === 'body' && e.lvl >= lv - 1)); if (a === 'power') c = c.filter(e => e.id !== 'fast_bridge');
+    if (a !== 'core' && a !== 'power') c = c.filter(e => e.eq !== 'body'); if (lv > 1) c = c.filter(e => e.id !== 'pull_assist' && !['negative', 'floor_press', 'goblet'].includes(e.id));
+    else c = c.filter(e => e.eq !== 'bar' && e.id !== 'floor_press' && e.id !== 'deadlift');
+    if (!c.length) c = all; if (!c.length) return null;
+    // débutant : les mouvements guidés d'abord ; ensuite, les charges libres en premier et les machines pour finir
+    const r = lv === 1 ? { mach: 0, cable: 0, db: 1, bb: 2 } : { bb: 0, db: 1, bar: 1, para: 1, mach: 2, cable: 2 }, rk = e => r[e.eq] != null ? r[e.eq] : 3;
+    const first = !Array.from(seen).some(id => EX[id].pat === a); if (['squat', 'hinge', 'pushh', 'pushv', 'pullh', 'pullv'].includes(a)) { const k = Math.min(...c.map(rk)), g = c.filter(e => first ? rk(e) <= k + (lv === 1 ? 0 : 1) : rk(e) > k); if (g.length) c = g; if (first) { const w = c.filter(e => e.inc || e.eq === 'bar'), h = w.filter(e => e.eq === 'bb'); if (w.length) c = w; if (kind === 'str' && lv > 1 && h.length) c = h; } }
+    return c[seed % c.length];
+  },
+  gymSession(p, st, s, wk) {
+    const kind = s.kind, seg = k => k === 'hiit' || k === 'aero', n = wk.filter(k => !seg(k)).length, pos = wk.slice(0, s.idx).filter(k => !seg(k)).length, plan = Engine.gymSplit(p, n), sp = s.split = plan[pos], same = plan.slice(0, pos).filter(x => x === sp).length, block = Math.floor((s.week - 1) / 5);
+    const L = SPLIT[sp], deload = s.deload, seen = new Set(), seed = same + block, main = { str: SCHEME.str, pow: SCHEME.str, hyp: SCHEME.hyp, reh: SCHEME.reh }[kind];
+    let pats = [...L[seed % L.length]]; if (kind === 'pow' && ['full', 'low'].includes(sp)) pats = ['power', ...pats];
+    const zk = { full: 'cfull', up: 'cup', low: 'clow', push: 'cpush', pull: 'cpull' }[sp], zp = Engine.zonePats(p, zk, s.idx + block); pats = [pats[0], ...zp, ...pats.slice(1)];
+    const add = (e, sch, zone) => {
+      const orig = e && e.id; if (e && st.swap && st.swap[e.id] && Engine.usable(p, st, EX[st.swap[e.id]])) e = EX[st.swap[e.id]];
+      if (!e || seen.has(e.id)) return; seen.add(e.id); let [sets, lo, hi, rpe, rest] = sch;
+      if (e.unit === 's') { lo = 20; hi = 60; rest = 45; sets = Math.min(sets, 3); } else if (!e.inc && sch !== SCHEME.pow && !e.pat.startsWith('fix')) { [lo, hi] = ['bar', 'para'].includes(e.eq) ? [4, 10] : [8, 15]; rest = Math.min(rest, 90); }
+      if (sch === SCHEME.str && ['mach', 'cable'].includes(e.eq)) { lo = 6; hi = 10; rest = 120; }   // très lourd : réservé aux charges libres
+      if (sch !== SCHEME.str && sch !== SCHEME.pow && e.unit !== 's') rest = Engine.restFor(p, rest);
+      if (p.caution) rpe = Math.min(rpe, 6); if (deload) { sets = Math.max(2, Math.round(sets * .6)); rpe = Math.min(rpe, 6); }
+      const t = Engine.target(st, e, { lo, hi, rpe, rest });
+      s.blocks.push({ ex: e.id, orig, sets, lo, hi, rpe, rest, reps: t.reps, load: deload && t.load ? Engine.round(t.load * .9, e.inc) : t.load, why: deload ? 'deload' : t.why, up: t.up || 0, ...(zone ? { zone } : {}) });
+    };
+    const big = ['squat', 'hinge', 'pushh', 'pushv', 'pullh', 'pullv'], ISO = [3, 10, 15, 8, 60]; let heavy = 0;
+    for (const pat of pats) {
+      const k = s.blocks.length, z = Array.isArray(pat);
+      if ((z ? pat[0] : pat) === 'core' && s.blocks.filter(b => EX[b.ex].pat === 'core').length > 1) continue;
+      if (z) add(Engine.pickZone(p, st, pat[0], 'gym', seed + k, seen, pat[1]), kind === 'reh' ? SCHEME.reh : SCHEME.hyp, pat[1]);
+      else { const e = Engine.gymPick(p, st, pat, seed, seen, kind), b = big.includes(pat); add(e, pat === 'power' ? SCHEME.pow : kind === 'reh' ? SCHEME.reh : b && heavy < 2 ? main : b ? SCHEME.hyp : ISO); if (b && e) heavy++; }
+      if (s.blocks.length > 4 && Engine.duration(s) > p.minutes) { s.blocks.length = k; break; }
+    }
+    (st.fixes || []).slice(0, kind === 'reh' ? 2 : 1).forEach(f => add(Object.values(EX).find(e => e.pat === f && !(st.banned || {})[e.id]), SCHEME.reh));
+    if (!deload) { const top = b => !!b.zone * 2 + (s.blocks.indexOf(b) < 2); for (let n = 0; n < 3; n++) for (const b of [...s.blocks].sort((a, b) => top(b) - top(a))) { if (b.sets >= (kind === 'reh' ? 4 : 5) || EX[b.ex].pat.startsWith('fix')) continue; b.sets++; if (Engine.duration(s) > p.minutes) b.sets--; } }
+    const f = s.blocks[0]; if (!deload && f.load && big.includes(EX[f.ex].pat)) f.warm = Engine.ramp(EX[f.ex], f.load);
+    while (Engine.duration(s) > p.minutes + 3 && s.blocks.some(b => b.sets > 2)) s.blocks.reduce((a, b) => b.sets >= a.sets ? b : a).sets--;
+    while (Engine.duration(s) > p.minutes + 3 && s.blocks.length > 3) s.blocks.pop();
+  },
   caliWeek(p) { const n = p.days, c = ['cfull', 'cfull', 'cfull', 'cfull', 'cup', 'clow', 'cfull']; if (p.caution) return Array(n).fill('cfull'); return n <= 3 ? Array(n).fill('cfull') : n === 4 ? ['cup', 'clow', 'cup', 'clow'] : n === 5 ? ['cup', 'clow', 'cfull', 'cup', 'clow'] : ['cpush', 'cpull', 'clow', 'cpush', 'cpull', 'clow']; },
   /* Figures choisies que le matériel et la santé permettent */
   skills(p) { return p.caution ? [] : (p.skills || []).filter(k => Engine.skillFit(p, k)); },
@@ -116,17 +166,17 @@ const Engine = {
   /* Un mouvement pour la zone ; si celui prévu manque, un autre de la même zone */
   pickZone(p, st, pat, kind, seed, seen, zone) { for (const x of [pat, ...ZONES[zone].pats]) { const e = Engine.pickIn(p, st, x, kind, seed, seen); if (e) return e; } return null; },
   pickIn(p, st, pat, kind, seed, seen) {
-    if (pat !== 'glute' && pat !== 'thigh') { for (let j = 0; j < 6; j++) { const e = Engine.pick(p, st, pat, kind, seed + j); if (e && !seen.has(e.id) && (pat !== 'hinge' || !musc(e)[0].includes('lower-back'))) return e; } return null; }
-    const f = p.gfocus, want = pat === 'thigh' ? ['thigh'] : f === 'side' ? ['side', 'side', 'vol'] : f === 'vol' ? ['vol', 'vol', 'side'] : ['vol', 'side'], all = Object.values(EX).filter(e => e.z && Engine.usable(p, st, e) && e.lvl <= p.level && !seen.has(e.id)), nx = new Set(Object.values(EX).map(e => e.next).filter(Boolean)), tag = want[seed % want.length];
+    if (pat !== 'glute' && pat !== 'thigh') { for (let j = 0; j < 6; j++) { const e = kind === 'gym' ? Engine.gymPick(p, st, pat, seed + j, seen) : Engine.pick(p, st, pat, kind, seed + j); if (e && !seen.has(e.id) && (pat !== 'hinge' || !musc(e)[0].includes('lower-back'))) return e; } return null; }
+    const f = p.gfocus, want = pat === 'thigh' ? ['thigh'] : f === 'side' ? ['side', 'side', 'vol'] : f === 'vol' ? ['vol', 'vol', 'side'] : ['vol', 'side'], all = Object.values(EX).filter(e => e.z && (!Engine.isGym(p) || e.inc) && Engine.usable(p, st, e) && e.lvl <= p.level && !seen.has(e.id)), nx = new Set(Object.values(EX).map(e => e.next).filter(Boolean)), tag = want[seed % want.length];
     let c = all.filter(e => e.z === tag && (!nx.has(e.id) || Object.keys(st.unlocked || {}).some(u => EX[u] && EX[u].next === e.id) || p.level === 3) && !(e.next && ((st.unlocked || {})[e.id] || p.level === 3)));
     if (!c.length) c = all.filter(e => pat === 'thigh' ? e.z === 'thigh' : e.z !== 'thigh'); if (!c.length) return null;
-    const rank = { db: 0, band: 1, body: 2 }; c.sort((a, b) => rank[a.eq] - rank[b.eq]); return c[Math.floor(seed / want.length) % c.length];
+    const rank = { mach: 0, cable: 0, db: Engine.isGym(p) ? 1 : 0, band: 1, body: 2 }; c.sort((a, b) => rank[a.eq] - rank[b.eq]); return c[Math.floor(seed / want.length) % c.length];
   },
   usable(p, st, e) { return !!e && Engine.equipOk(p, e) && !(p.caution && (e.impact || e.eq === 'bb')) && !(st.banned || {})[e.id]; },
   /* Exercices du même mouvement que l'on peut mettre à la place */
   /* Repos selon le type de corps : plus long pour garder la charge, ou plus court pour enchaîner */
   restFor(p, rest) { return p.caution ? rest : rest + ({ ecto: 15, endo: -15 }[p.morpho] || 0); },
-  options(p, st, id) { return Object.values(EX).filter(e => e.pat === EX[id].pat && e.id !== id && Engine.usable(p, st, e) && e.lvl <= p.level + 1); },
+  options(p, st, id) { return Object.values(EX).filter(e => e.pat === EX[id].pat && e.id !== id && (!EX[id].sub || !e.sub || e.sub === EX[id].sub) && Engine.usable(p, st, e) && e.lvl <= p.level + 1).sort((a, b) => Engine.isGym(p) ? (a.eq === 'body') - (b.eq === 'body') : 0); },
   pick(p, st, pat, kind, seed) {
     // un exercice créé par l'utilisateur n'est proposé qu'en remplacement
     const nexts = new Set(Object.values(EX).map(e => e.next).filter(Boolean));
@@ -143,7 +193,7 @@ const Engine = {
     if (!c.length) c = Object.values(EX).filter(e => e.pat === pat && ok(e) && e.lvl <= p.level && !hold.has(e.id));
     if (!c.length) return null;
     if (p.type === 'cali') { const f = c.filter(e => e.lvl >= p.level - 1); if (f.length) c = f; }
-    const rank = { bb:0, db:1, bar:1, para:1, rings:1, vest:1, band:2, body: kind === 'cal' && !['pullv', 'pullh'].includes(pat) ? 2 : 3 };
+    const rank = { mach:1, cable:1, bb:0, db:1, bar:1, para:1, rings:1, vest:1, band:2, body: kind === 'cal' && !['pullv', 'pullh'].includes(pat) ? 2 : 3 };
     c.sort((a, b) => rank[a.eq] - rank[b.eq]);
     const best = c.filter(e => kind === 'reh' ? true : rank[e.eq] <= rank[c[0].eq] + 1);
     return best[seed % best.length];
@@ -155,7 +205,8 @@ const Engine = {
     const week = Math.floor((st.count || 0) / p.days) + 1, deload = week % 5 === 0;
     const same = wk.slice(0, idx).filter(k => !['hiit','aero'].includes(k)).length;
     const s = { kind, idx, week, deload, blocks: [], segs: [] };
-    if (kind === 'hiit' || kind === 'aero') { s.segs = Engine.intervals(p, st, kind, deload); }
+    if (kind === 'hiit' || kind === 'aero') { if (Engine.isGym(p)) s.cardio = ['tread', 'bike', 'rower'][(idx + Math.floor((week - 1) / 5)) % 3]; s.segs = Engine.intervals(p, st, kind, deload, s.cardio); }
+    else if (Engine.isGym(p)) Engine.gymSession(p, st, s, wk);
     else if (p.type === 'cali') Engine.caliSession(p, st, s, idx + (st.count || 0) - (st.count || 0) % p.days);
     else {
       const base = SCHEME[kind];
@@ -200,17 +251,22 @@ const Engine = {
     return s;
   },
 
-  intervals(p, st, kind, deload) {
+  intervals(p, st, kind, deload, mc) {
     const lv = p.level, c = p.caution, segs = [];
     if (kind === 'aero') {
-      const n = Math.max(2, (p.minutes <= 30 ? 3 : p.minutes <= 45 ? 4 : 5) - (deload ? 1 : 0));
+      const n = Math.max(2, (mc ? Math.min(7, Math.floor(((p.minutes - 3) * 60 + 120) / ((c ? 180 : 240) + 120))) : p.minutes <= 30 ? 3 : p.minutes <= 45 ? 4 : 5) - (deload ? 1 : 0));
       for (let i = 0; i < n; i++) {
-        segs.push({ ph:'work', sec: c ? 180 : 240, label:'run', rpe: c ? 5 : 7 });
-        if (i < n - 1) segs.push({ ph:'rest', sec: 120, label:'easy' });
+        segs.push({ ph:'work', sec: c ? 180 : 240, label:'run', rpe: c ? 5 : 7, ...(mc ? { mc } : {}) });
+        if (i < n - 1) segs.push({ ph:'rest', sec: 120, label:'easy', ...(mc ? { mc } : {}) });
       }
       return segs;
     }
     const step = Math.min(3, (st.hiitLevel || 0)), work = [25, 30, 40][lv - 1] + step * 5, rest = [35, 30, 20][lv - 1];
+    if (mc) {   // en salle : sprints sur une machine, sans sauts
+      const w = [20, 30, 40][lv - 1] + step * 5, r = [80, 75, 65][lv - 1], n = Math.min(18, Math.floor((p.minutes - 7) * 60 * (deload ? .6 : .85) / (w + r)));
+      segs.push({ ph:'work', sec: 180, label:'run', rpe: 4, mc }); for (let i = 0; i < n; i++) { segs.push({ ph:'rest', sec: r, label:'easy', mc }); segs.push({ ph:'work', sec: w, label:'run', rpe: 9, mc }); }
+      segs.push({ ph:'rest', sec: 120, label:'easy', mc }); return segs;
+    }
     const moves = HIIT.map((h, i) => i).filter(i => !(st.lowImpact && HIIT[i][1]) && !(lv === 1 && i === 3)).slice(0, 5);
     const rounds = Math.max(2, (p.minutes <= 30 ? 3 : p.minutes <= 45 ? 4 : 5) - (deload ? 1 : 0));
     for (let r = 0; r < rounds; r++) moves.forEach((m, i) => {
@@ -330,7 +386,7 @@ const Engine = {
     if (live.kind === 'hiit' && live.completed && !live.deload) st.hiitLevel = Math.min(3, (st.hiitLevel || 0) + .5);
     st.count = (st.count || 0) + 1;
     st.hist = st.hist || [];
-    st.hist.push({ t: Date.now(), kind: live.kind, min: Math.max(1, Math.round((Date.now() - live.t0) / 60000)), sets: live.blocks.reduce((a, b) => a + (b.done || []).length, 0), vol: live.blocks.reduce((a, b) => a + (b.done || []).reduce((x, s) => x + (s.load || 0) * s.reps, 0), 0) });
+    st.hist.push({ t: Date.now(), kind: live.kind, ...(live.split ? { split: live.split } : {}), min: Math.max(1, Math.round((Date.now() - live.t0) / 60000)), sets: live.blocks.reduce((a, b) => a + (b.done || []).length, 0), vol: live.blocks.reduce((a, b) => a + (b.done || []).reduce((x, s) => x + (s.load || 0) * s.reps, 0), 0) });
     return prs;
   },
 
