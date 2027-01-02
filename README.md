@@ -2,34 +2,65 @@
 
 ![Tests](https://github.com/Jimo0x/cran/actions/workflows/tests.yml/badge.svg)
 
-Application Android d'entraînement : analyse de posture, séances à surcharge progressive, scan des plats et plans de repas. Tout fonctionne sur le téléphone, sans compte ni serveur. En français, anglais et espagnol.
+Cran est un coach sportif pour Android. Il construit tes séances de musculation ou de calisthénie, compte tes répétitions avec la caméra et compose des repas avec des plats d'Afrique de l'Ouest. Il marche sans connexion et sans compte, en français, en anglais et en espagnol.
 
-![Séance, chrono de repos, progrès](docs/apercu.webp)
+**[Télécharger la dernière version](https://github.com/Jimo0x/cran/releases/latest)** (Android 8 ou plus récent)
 
-## Fonctions
+![Une séance de calisthénie, les étapes vers la première traction, une série de squat et le choix des zones à travailler](docs/apercu.webp)
 
-- Programme calculé selon tes objectifs, ton matériel et tes dernières séries, avec échauffement progressif
-- Deux types d'entraînement au choix : sport ou calisthénie
-- Calisthénie : à la maison sans matériel ou avec barre, parallèles, anneaux, élastique et lest ; 13 figures, chacune avec ses étapes
-- Programme adapté au type de corps, et zones prioritaires pour les femmes (fessiers, cuisses, taille, silhouette, bras, posture)
-- 168 exercices animés, plus ceux que tu crées
-- Records, calendrier, carte des muscles travaillés, tendance du poids
-- Analyse de posture guidée par la caméra
-- Reconnaissance des plats hors ligne et plans de repas avec des aliments ouest-africains
-- Alertes de repos et rappels de séance
-- Comptage des répétitions par la caméra, avec conseils de technique à voix haute
-- L'erreur fréquente montrée à côté du bon geste
-- Plats ouest-africains dessinés, quantités en boules et en louches
-- Image de fin de séance à partager
-- Mise à jour depuis l'application, sans perdre ses données
+## Ce que fait Cran
 
-## Ouvrir le projet
+### S'entraîner
 
-Ouvre le dossier dans Android Studio, puis lance `app`. Android 8 ou plus récent. La configuration Gradle n'a pas encore été testée.
+- **Sport** : des séances selon tes objectifs (muscle, perte de graisse, force, explosivité, endurance, réathlétisation), ton niveau, ton matériel et ton temps.
+- **Calisthénie** : à la maison sans matériel, ou avec barre, parallèles, anneaux, élastique et lest. 13 figures, du L-sit au drapeau humain, avec leurs étapes.
+- **Un programme qui te suit** : les charges, les répétitions et les étapes avancent selon tes dernières séries. Le type de corps règle le point de départ, et les femmes peuvent choisir des zones prioritaires.
+- **168 exercices animés**, avec la consigne et, pour beaucoup, l'erreur fréquente à côté du bon geste. Tu peux aussi créer les tiens.
 
-## Signature
+### Se servir de la caméra
 
-La clé n'est pas dans le dépôt. Pour signer avec la tienne, crée `keystore.properties` à la racine :
+- Compter les répétitions et donner des conseils de technique à voix haute.
+- Chronométrer certaines positions tenues, comme le gainage ou la suspension.
+- Analyser la posture, de face et de profil.
+- Reconnaître un plat et estimer ses calories.
+
+### Manger et progresser
+
+- Des plans de repas sur 7 jours qui respectent tes restrictions, avec des quantités en boules et en louches.
+- Tes records, ton calendrier, tes muscles travaillés et la tendance de ton poids.
+- Des rappels de séance, et une image à partager à la fin.
+
+## Installer
+
+1. Ouvre la [dernière version](https://github.com/Jimo0x/cran/releases/latest) sur ton téléphone et télécharge le fichier `.apk`.
+2. Ouvre le fichier. Android te demande d'autoriser l'installation depuis ton navigateur : accepte.
+3. Ensuite, Cran propose lui-même les mises à jour. Tes données sont gardées.
+
+## Tes données
+
+- Tes séances, tes mesures et tes réponses restent sur ton téléphone.
+- Les photos de posture sont analysées sur place, puis effacées.
+- L'app contacte GitHub pour savoir si une mise à jour existe. Ça se coupe dans les réglages.
+- Une photo de plat ne quitte le téléphone que si tu ajoutes ta propre clé Claude, une option coupée au départ.
+
+Cran donne des conseils d'entraînement, pas un avis médical. En cas de douleur ou de problème de santé, demande à un professionnel.
+
+## Pour les développeurs
+
+L'interface est en JavaScript, sans framework, dans une coque Android en Java. La détection du corps utilise MediaPipe Pose et la reconnaissance des plats TensorFlow Lite, directement sur le téléphone.
+
+Ouvre le dossier dans Android Studio, puis lance `app`. Pour les tests :
+
+```
+node --test tests/*.test.js
+```
+
+Ces tests et la compilation Android tournent sur GitHub à chaque envoi de code. Le fonctionnement est expliqué dans [ARCHITECTURE.md](ARCHITECTURE.md).
+
+<details>
+<summary>Signer l'application avec ta propre clé</summary>
+
+La clé n'est pas dans le dépôt. Crée `keystore.properties` à la racine :
 
 ```
 storeFile=cran.keystore
@@ -40,16 +71,13 @@ keyPassword=...
 
 Android refuse une mise à jour signée avec une autre clé.
 
-## Organisation
+</details>
 
-Voir [ARCHITECTURE.md](ARCHITECTURE.md).
+## Licence et sources
 
-## Composants tiers
+Tous droits réservés, voir [LICENSE](LICENSE). Le code est publié pour être lu. Les éléments tiers gardent leur licence :
 
-MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 (Apache 2.0). Carte du corps tirée de react-body-highlighter (MIT, © 2020 GV79). Police Figtree (SIL OFL 1.1).
-
-Valeurs nutritionnelles : FAO. 2020. *FAO/INFOODS Food Composition Table for Western Africa (2019)*. Rome. Licence CC BY-NC-SA 3.0 IGO, usage non commercial. L'extrait `fao.js` garde cette licence ; la FAO n'approuve ni l'application ni cette adaptation.
-
-## Licence
-
-Tous droits réservés, voir [LICENSE](LICENSE). Les éléments tiers gardent leur licence.
+- MediaPipe Pose, TensorFlow Lite Web et modèle AIY food_V1 : Apache 2.0
+- Carte du corps, tirée de react-body-highlighter : MIT, © 2020 GV79
+- Police Figtree : SIL OFL 1.1
+- Valeurs nutritionnelles : FAO. 2020. *FAO/INFOODS Food Composition Table for Western Africa (2019)*. Rome. Licence CC BY-NC-SA 3.0 IGO, usage non commercial. L'extrait `fao.js` garde cette licence ; la FAO n'approuve ni l'application ni cette adaptation.
