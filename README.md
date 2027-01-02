@@ -9,7 +9,9 @@ Application Android d'entraînement : analyse de posture, séances à surcharge 
 ## Fonctions
 
 - Programme calculé selon tes objectifs, ton matériel et tes dernières séries, avec échauffement progressif
-- 62 exercices animés, plus ceux que tu crées
+- Deux types d'entraînement au choix : sport ou calisthénie
+- Calisthénie : à la maison sans matériel ou avec barre, parallèles, anneaux, élastique et lest ; 13 figures, chacune avec ses étapes
+- 152 exercices animés, plus ceux que tu crées
 - Records, calendrier, carte des muscles travaillés, tendance du poids
 - Analyse de posture guidée par la caméra
 - Reconnaissance des plats hors ligne et plans de repas avec des aliments ouest-africains

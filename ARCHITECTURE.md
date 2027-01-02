@@ -73,6 +73,15 @@ Le Play Store interdit ce mode de mise à jour : il faudra le retirer pour une v
 - `ShareProvider` : prête l'image de fin de séance à l'application choisie. L'image ne contient ni poids du corps, ni mesures, ni photo.
 - `tests/` : lancer `node --test tests/*.test.js`.
 
+## Calisthénie, depuis la version 3.4
+
+- La première question est le type : calisthénie ou sport (`S.p.type`). Les deux gardent leurs propres réponses, et l'historique est commun.
+- Calisthénie : `place` (`home`, sans matériel, ou `gear`), `gear` (barre, parallèles, anneaux, élastique, lest), `skills` (figures visées). `Engine.gear(p)` donne le matériel utilisable.
+- `data.js` : les exercices déclarés avec `cali(...)` n'apparaissent que dans ce type. `SKILLS` décrit 13 figures, chacune avec une suite d'étapes `[exercice, objectif]`. Les objectifs sont des repères courants, pas des normes médicales.
+- Une étape est validée quand deux séries atteignent l'objectif. `l` est le niveau qui ouvre la figure, `after` la figure qui l'ouvre aussi une fois maîtrisée.
+- `Engine.caliSession` place les figures au début, puis la force de base. Les exercices de base changent toutes les 5 semaines. En mode prudent, aucune figure.
+- `HoldTimer` (`reps.js`) chronomètre une figure tenue : le temps ne tourne que si la posture est bonne. Essayé sur des vidéos réelles pour la suspension et la planche, sur des squelettes simplifiés pour le L-sit et le front lever. Pas d'équilibre tête en bas.
+
 ## Design, depuis la version 3.3
 
 Un fond neutre, du blanc et un seul bleu, celui du logo d'origine. Pas de forme décorative. La signature est la barre chargée : elle forme le logo et montre la semaine, un disque par séance faite. Une seule question par écran, y compris l'effort ressenti après une série.
