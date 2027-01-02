@@ -82,6 +82,13 @@ Le Play Store interdit ce mode de mise à jour : il faudra le retirer pour une v
 - `Engine.caliSession` place les figures au début, puis la force de base. Les exercices de base changent toutes les 5 semaines. En mode prudent, aucune figure.
 - `HoldTimer` (`reps.js`) chronomètre une figure tenue : le temps ne tourne que si la posture est bonne. Essayé sur des vidéos réelles pour la suspension et la planche, sur des squelettes simplifiés pour le L-sit et le front lever. Pas d'équilibre tête en bas.
 
+## Zones et type de corps, depuis la version 3.5
+
+- L'ordre des questions : langue, type d'entraînement, sexe, type de corps, puis, pour les femmes, `zones` et `gfocus`, et enfin les objectifs.
+- `ZONES` (`data.js`) : chaque zone ajoute un à trois mouvements par séance, à tour de rôle (`Engine.zonePats`, `Engine.pickZone`). Les exercices `zone(...)` ne sont proposés que par ce biais. Une zone impose au moins une moitié de séances de renforcement.
+- L'app dit clairement qu'on développe un muscle précis, mais qu'on ne choisit pas où le corps perd sa graisse.
+- `S.p.morpho` (`ecto`, `meso`, `endo`, `none`) : règle le repos (± 15 s), la part de cardio quand l'objectif en contient, et le surplus calorique de départ (jamais vers le bas en mode protégé). Les études ne montrent pas que le type de corps prédit la réponse à l'entraînement : les réglages sont donc petits, et les séances et la balance prennent le relais.
+
 ## Design, depuis la version 3.3
 
 Un fond neutre, du blanc et un seul bleu, celui du logo d'origine. Pas de forme décorative. La signature est la barre chargée : elle forme le logo et montre la semaine, un disque par séance faite. Une seule question par écran, y compris l'effort ressenti après une série.
