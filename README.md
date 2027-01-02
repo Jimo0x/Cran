@@ -15,7 +15,7 @@ Cran est un coach sportif pour Android. Il construit tes séances de musculation
 - **Sport** : des séances selon tes objectifs (muscle, perte de graisse, force, explosivité, endurance, réathlétisation), ton niveau, ton matériel et ton temps.
 - **Calisthénie** : à la maison sans matériel, ou avec barre, parallèles, anneaux, élastique et lest. 13 figures, du L-sit au drapeau humain, avec leurs étapes.
 - **Un programme qui te suit** : les charges, les répétitions et les étapes avancent selon tes dernières séries. Le type de corps règle le point de départ, et les femmes peuvent choisir des zones prioritaires.
-- **168 exercices animés**, avec la consigne et, pour beaucoup, l'erreur fréquente à côté du bon geste. Tu peux aussi créer les tiens.
+- **168 exercices animés**, avec la consigne et, pour près de la moitié, l'erreur fréquente à côté du bon geste. Tu peux aussi créer les tiens.
 
 ### Se servir de la caméra
 
