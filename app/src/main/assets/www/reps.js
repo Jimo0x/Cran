@@ -17,7 +17,17 @@ const COUNT = (() => {
   add('curl_db curl_bb curl_band row_band face_pull', 'elbow', 1, 32, 'stand');
   add('lateral_raise', 'arm', 0, 40, 'stand');
   add('wall_slide', 'elbow', 0, 30, 'stand');
-  add('pullup chinup', 'elbow', 1, 38, 'hang');
+  add('pullup chinup pull_high pull_wide commando lpull pull_band w_pull ring_pull', 'elbow', 1, 38, 'hang');
+  add('aussie ring_row dip_bar w_dip ring_dip tri_body row_post hspu', 'elbow', 1, 32, 'any');
+  add('push_wide push_diamond push_incl push_para ring_push w_push push_pseudo push_spider push_clap', 'elbow', 1, 32, 'floor');
+  add('archer push_one push_one_high', 'elbow', 1, 32, 'floor', 'min');
+  add('w_squat', 'knee', 1, 40, 'stand');
+  add('lunge_rev cossack shrimp', 'knee', 1, 35, 'stand', 'min');
+  add('good_bw', 'hip', 1, 35, 'stand');
+  add('ham_slide', 'knee', 0, 35, 'floor');
+  add('vup', 'hip', 1, 40, 'floor');
+  add('toes_bar', 'hip', 1, 40, 'hang');
+  add('pistol pistol_box', 'knee', 1, 40, 'stand', 'min');
   add('pullover_db', 'arm', 0, 40, 'floor');
   add('leg_raise', 'hip', 1, 40, 'floor');
   add('knee_hang', 'hip', 1, 40, 'hang');
@@ -33,7 +43,8 @@ const TIPS = {
   hipup: ['Remonte le bassin', 'Lift your hips', 'Sube la cadera'], hipdown: ['Baisse les fesses', 'Lower your hips', 'Baja la cadera'], bridge: ['Monte le bassin plus haut', 'Push your hips higher', 'Sube más la cadera'],
   lock: ['Tends bien les bras', 'Straighten your arms fully', 'Estira bien los brazos'], swing: ['Garde le buste immobile', 'Keep your torso still', 'Mantén el torso quieto'],
   chin: ['Monte le menton à la barre', 'Bring your chin to the bar', 'Lleva la barbilla a la barra'], shoulder: ['Arrête à hauteur d\'épaules', 'Stop at shoulder height', 'Para a la altura de los hombros'],
-  hinge: ['Recule les hanches, plie moins les genoux', 'Push hips back, bend knees less', 'Lleva la cadera atrás, dobla menos las rodillas'], slow: ['Descends plus lentement', 'Lower more slowly', 'Baja más despacio']
+  hinge: ['Recule les hanches, plie moins les genoux', 'Push hips back, bend knees less', 'Lleva la cadera atrás, dobla menos las rodillas'], slow: ['Descends plus lentement', 'Lower more slowly', 'Baja más despacio'],
+  legs: ['Monte les jambes', 'Lift your legs', 'Sube las piernas'], level: ['Mets le dos à l\'horizontale', 'Bring your back level', 'Pon la espalda horizontal']
 };
 const FORM = (() => {
   const o = {}, add = (ids, ...r) => ids.split(' ').forEach(i => o[i] = r);
@@ -116,5 +127,38 @@ function RepCounter(id) {
       if (ok) { amps.push(a); if (amps.length > 7) amps.shift(); me.n++; me.prev = me.last = t; judge(t); return true; }
     } else if (t - t0 > 15000) { out = false; base = s; }
     return false;
+  };
+}
+
+/* Chronomètre des figures tenues : le temps ne tourne que si la posture est bonne.
+   Il ne sait pas dire si les fesses ou les pieds frôlent le sol : en L-sit, c'est à la personne d'être honnête.
+   Les équilibres tête en bas ne sont pas proposés (le modèle de posture les suit mal), ni la planche libre, trop proche d'une position de pompe vue par la caméra. */
+const HOLD = (() => { const o = {}, add = (ids, k) => ids.split(' ').forEach(i => o[i] = k); add('plank pl_lean plank_reach side_plank', 'line'); add('hang', 'hang'); add('hang_l', 'hangl'); add('lsit_tuck lsit_one lsit', 'lsit'); add('fl_tuck fl_adv fl_one front_lever bl_tuck bl_adv back_lever', 'lever'); add('wall_sit', 'chair'); return o; })();
+function HoldTimer(id) {
+  const kind = HOLD[id], me = this; let acc = null, tp = 0, good = null, lost = null;
+  me.n = 0; me.ready = false; me.last = null; me.why = 'nobody'; me.bad = []; me.tip = null; me.gone = false;
+  const ang = (a, b, c) => { const u = [a.x - b.x, a.y - b.y, a.z - b.z], v = [c.x - b.x, c.y - b.y, c.z - b.z], d = Math.hypot(...u) * Math.hypot(...v) || 1; return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / d))) * 57.3; };
+  const mid = (l, a, b) => ({ x: (l[a].x + l[b].x) / 2, y: (l[a].y + l[b].y) / 2 });
+  /* null si la posture est tenue, sinon la raison */
+  function check(l, w) {
+    const vis = [0, 1].map(i => Math.min(l[11 + i].v, l[23 + i].v)), i = vis[0] > vis[1] ? 0 : 1; if (vis[i] < .5) return 'hidden';
+    const s = mid(l, 11, 12), h = mid(l, 23, 24), T = Math.hypot(s.x - h.x, s.y - h.y) || 1, flat = Math.atan2(Math.abs(s.y - h.y), Math.abs(s.x - h.x)) * 57.3;   // 0 = buste à l'horizontale
+    const A = l[27 + i], H = l[23 + i], Sh = l[11 + i], W = l[15 + i], hip = ang(w[11 + i], w[23 + i], w[25 + i]), knee = ang(w[23 + i], w[25 + i], w[27 + i]), knee2 = ang(w[24 - i], w[26 - i], w[28 - i]);
+    if (kind !== 'hang' && A.v < .35) return 'feet';
+    const up = (Sh.y - W.y) / T;   // mains au-dessus des épaules : positif
+    if (kind === 'hang' || kind === 'hangl') return up < .4 ? 'bar' : flat < 50 ? 'still' : kind === 'hangl' && !(hip > 55 && hip < 130 && knee > 130) ? 'legs' : null;
+    if (kind === 'chair') return flat < 60 ? 'chest' : knee > 125 ? 'deep' : knee < 55 ? 'still' : null;
+    if (kind === 'lever') return up < .4 ? 'bar' : flat > 32 ? 'level' : null;
+    if (kind === 'lsit') return flat < 55 || up > -.3 ? 'still' : !(hip > 45 && hip < 130) || (A.y - W.y) / T > .2 || (id === 'lsit' && Math.min(knee, knee2) < 135) || (id === 'lsit_one' && Math.max(knee, knee2) < 135) ? 'legs' : null;
+    if (flat > 42) return 'down';
+    const k = (H.x - Sh.x) / ((A.x - Sh.x) || 1), sag = Math.atan2(H.y - (Sh.y + (A.y - Sh.y) * k), Math.hypot(A.x - Sh.x, A.y - Sh.y) / 2) * 114.6;
+    return sag > 24 ? 'hipup' : sag < -36 ? 'hipdown' : null;
+  }
+  me.feed = (t, l, w) => {
+    const why = !l || !w ? 'nobody' : check(l, w), dt = Math.min(400, t - (tp || t)); tp = t; if (acc == null) acc = me.n * 1000;
+    if (why) { if (lost == null) lost = t; if (t - lost > 500) { me.ready = false; me.why = why; good = null; } me.gone = me.n > 0 && t - lost > 2500; return false; }
+    lost = null; me.gone = false; me.why = null; if (good == null) good = t;
+    if (!me.ready) { if (t - good < 500) return false; me.ready = true; }
+    acc += dt; me.last = t; const n = Math.floor(acc / 1000); if (n > me.n) { me.n = n; return true; } return false;
   };
 }
